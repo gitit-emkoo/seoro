@@ -1,0 +1,67 @@
+:root {
+  --warm-white: #f7f4ef;
+  --ivory: #efe8de;
+  --ivory-deep: #e5d9c9;
+  --charcoal: #2c2825;
+  --charcoal-soft: #4a4540;
+  --brown: #8a7460;
+  --brown-soft: #a8927c;
+  --line: rgba(44, 40, 37, 0.12);
+
+  --font-serif: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
+  --font-sans: 'Noto Sans KR', 'Apple SD Gothic Neo', sans-serif;
+
+  --space-section: clamp(5.5rem, 12vw, 9rem);
+  --space-gutter: clamp(1.25rem, 4vw, 4.5rem);
+  --max-width: 72rem;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  font-family: var(--font-sans);
+  font-weight: 400;
+  font-size: 1rem;
+  line-height: 1.7;
+  color: var(--charcoal);
+  background: var(--warm-white);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+button,
+a {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+  border: none;
+  background: none;
+}
+
+::selection {
+  background: rgba(138, 116, 96, 0.22);
+}
+
+#root {
+  min-height: 100vh;
+}
