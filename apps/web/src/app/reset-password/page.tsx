@@ -1,12 +1,21 @@
 'use client';
 
 import Link from 'next/link';
-import { FormEvent, useEffect, useState } from 'react';
+import { FormEvent, Suspense, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { BackButton, BrandMark } from '@/components/ui';
+import { LoadingBlock } from '@/components/StateBlock';
 import { api, getToken } from '@/lib/api';
 
 export default function ResetPasswordPage() {
+  return (
+    <Suspense fallback={<LoadingBlock />}>
+      <ResetPasswordInner />
+    </Suspense>
+  );
+}
+
+function ResetPasswordInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [email, setEmail] = useState('');

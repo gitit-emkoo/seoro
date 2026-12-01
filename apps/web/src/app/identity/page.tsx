@@ -1,6 +1,6 @@
 'use client';
 
-import { FormEvent, useEffect, useState } from 'react';
+import { FormEvent, Suspense, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { BackButton, BrandMark } from '@/components/ui';
 import { LoadingBlock } from '@/components/StateBlock';
@@ -12,6 +12,14 @@ import type { AuthUser } from '@/lib/types';
  * 실연동 시에도 같은 자리에서 게이트 — 성공 시 계정 실명 확정.
  */
 export default function IdentityPage() {
+  return (
+    <Suspense fallback={<LoadingBlock />}>
+      <IdentityPageInner />
+    </Suspense>
+  );
+}
+
+function IdentityPageInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const nextPath = searchParams.get('next') || '/submissions';
