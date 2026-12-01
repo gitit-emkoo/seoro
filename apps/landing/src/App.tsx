@@ -3,6 +3,7 @@ import './App.css'
 import { EmpathySection } from './components/EmpathySection'
 import { FaqAccordion } from './components/FaqAccordion'
 import { HowItWorks } from './components/HowItWorks'
+import { NotFoundPage } from './components/NotFoundPage'
 import { PromiseFlow } from './components/PromiseFlow'
 import { Reveal } from './components/Reveal'
 import { LegalPage } from './legal/LegalPage'
@@ -112,6 +113,10 @@ function App() {
 
   if (route === 'contact') {
     return <SupportPage logoSrc={images.logo} onBack={goHome} />
+  }
+
+  if (route === 'notfound') {
+    return <NotFoundPage logoSrc={images.logo} onHome={goHome} />
   }
 
   return (

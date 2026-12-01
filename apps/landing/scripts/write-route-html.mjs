@@ -38,6 +38,16 @@ const routes = [
     height: '503',
     alt: 'SEORO 개인정보처리방침',
   },
+  {
+    file: '404.html',
+    title: '페이지를 찾을 수 없습니다 | SEORO',
+    description: '요청하신 페이지를 찾을 수 없습니다.',
+    path: '/',
+    image: '/images/og.png',
+    width: '880',
+    height: '503',
+    alt: 'SEORO',
+  },
 ]
 
 function replaceTag(html, attr, value, { name = false } = {}) {

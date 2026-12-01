@@ -1,8 +1,8 @@
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { useState } from 'react'
 
-const promiseImage = '/images/promise.png'
-const promiseAlt = '손을 잡고 석양을 향해 걸어가는 신부와 신랑'
+const promiseImage = '/images/promise-02-anim.svg'
+const promiseAlt = '약속 문서에 서명하는 과정 일러스트'
 
 const stages = [
   {
