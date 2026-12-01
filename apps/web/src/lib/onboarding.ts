@@ -111,7 +111,7 @@ export const SURVEY_QUESTIONS: SurveyQuestion[] = [
   {
     id: 'q3',
     multi: false,
-    title: '이런 부분을 결혼 전에 서로 확인하는 것에 대해 어떻게 생각하세요?',
+    title: '인생에 중요한 선택 전, 서로 확인하는 것에 대해 어떻게 생각하세요?',
     hint: '정답은 없어요. 지금 느끼는 그대로 골라 주세요.',
     options: [
       { code: 'Q3_NEED', label: '꼭 필요하다고 생각해요.' },

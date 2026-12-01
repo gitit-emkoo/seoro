@@ -1,4 +1,5 @@
 import { Body, Controller, Get, Param, Patch, Post, UseGuards } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import { AuthUser, CurrentUser } from '../auth/current-user.decorator';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import {
@@ -12,6 +13,7 @@ import { PromisesService } from './promises.service';
 export class PromisesController {
   constructor(private readonly promisesService: PromisesService) {}
 
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
   @Get('promises/verify/:documentCode')
   verify(@Param('documentCode') documentCode: string) {
     return this.promisesService.verifyByCode(documentCode);

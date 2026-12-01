@@ -19,7 +19,7 @@ const notoSansKr = Noto_Sans_KR({
 
 export const metadata: Metadata = {
   title: APP_NAME,
-  description: '결혼 전에는 서로를 확인하고, 함께할 약속은 기록으로 남깁니다.',
+  description: '중요한 관계일수록 분명하게 확인하고, 합의한 내용을 기록·인증해 보관합니다.',
 };
 
 export default function RootLayout({

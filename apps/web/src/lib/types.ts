@@ -5,6 +5,9 @@ export type AuthUser = {
   hasAvatar?: boolean;
   role?: string;
   createdAt?: string;
+  /** 휴대폰 본인인증 완료 — 서류 성명 대조 기준 */
+  identityVerified?: boolean;
+  phoneVerified?: boolean;
   onboardingCompleted?: boolean;
   onboardingCompletedAt?: string | null;
   onboardingSource?: string | null;

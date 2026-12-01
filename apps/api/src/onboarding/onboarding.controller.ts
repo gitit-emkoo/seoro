@@ -1,4 +1,5 @@
 import { Body, Controller, Get, Post, UseGuards } from '@nestjs/common';
+import { SkipThrottle } from '@nestjs/throttler';
 import { ArrayUnique, IsArray, IsIn, IsOptional, IsString } from 'class-validator';
 import { AuthUser, CurrentUser } from '../auth/current-user.decorator';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
@@ -40,6 +41,8 @@ export class OnboardingController {
     return this.onboardingService.getSurvey(user.id);
   }
 
+  // 허브·하단내비·양 계정 동시 폴링 — 단계 조회가 throttle에 막히면 항목선택으로 오인됨
+  @SkipThrottle()
   @UseGuards(JwtAuthGuard)
   @Get('next')
   next(@CurrentUser() user: AuthUser) {

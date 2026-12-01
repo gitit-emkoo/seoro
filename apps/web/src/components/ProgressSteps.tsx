@@ -5,9 +5,9 @@ type Step = {
 
 const DEFAULT_STEPS: Step[] = [
   { key: 'connect', label: '연결' },
-  { key: 'scope', label: '항목' },
-  { key: 'pay', label: '결제' },
-  { key: 'submit', label: '자료' },
+  { key: 'scope', label: '선택' },
+  { key: 'pay', label: '확정' },
+  { key: 'submit', label: '제출' },
   { key: 'report', label: '결과' },
 ];
 

@@ -51,6 +51,9 @@ class ReviewDto {
   resultSummary?: string;
 
   @IsOptional()
+  resultPayload?: Record<string, unknown>;
+
+  @IsOptional()
   @IsString()
   unverifiableReason?: string;
 }

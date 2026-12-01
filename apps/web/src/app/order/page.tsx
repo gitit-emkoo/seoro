@@ -1,11 +1,25 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type TouchEvent,
+} from 'react';
 import { useRouter } from 'next/navigation';
-import { BackButton, BrandMark } from '@/components/ui';
+import { BrandMark } from '@/components/ui';
 import { ProgressSteps } from '@/components/ProgressSteps';
+import { LoadingBlock } from '@/components/StateBlock';
 import { api, getToken } from '@/lib/api';
+import { identityGateHref } from '@/lib/identity';
+import {
+  LAUNCH_DISCOUNT,
+  formatWon,
+  launchSaleAmount,
+} from '@/lib/launch-pricing';
+import type { AuthUser } from '@/lib/types';
 import { usePolling } from '@/lib/usePolling';
 
 type Plan = {
@@ -33,64 +47,76 @@ type Order = {
 
 export default function OrderPage() {
   const router = useRouter();
-  const [plans, setPlans] = useState<Plan[]>([]);
   const [order, setOrder] = useState<Order | null>(null);
   const [meId, setMeId] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [pulling, setPulling] = useState(false);
+  const touchStartY = useRef<number | null>(null);
+  const ensuringRef = useRef(false);
 
-  async function refresh() {
-    setError('');
-    const [me, current] = await Promise.all([
-      api<{ id: string }>('/api/auth/me'),
-      api<Order | null>('/api/orders/current'),
-    ]);
-    setMeId(me.id);
-    setOrder(current);
-
-    if (current) {
-      setPlans([]);
-      return;
-    }
-
+  const ensureOrder = useCallback(async () => {
+    if (ensuringRef.current) return null;
+    ensuringRef.current = true;
     try {
+      const current = await api<Order | null>('/api/orders/current');
+      if (current) return current;
+
       const planList = await api<Plan[]>('/api/product-plans/eligible');
-      setPlans(planList);
-    } catch (err) {
-      setPlans([]);
-      setError(err instanceof Error ? err.message : '상품을 불러오지 못했습니다.');
+      const plan = planList[0];
+      if (!plan) {
+        throw new Error('합의된 상품이 없습니다. 확인 범위 합의를 먼저 완료해 주세요.');
+      }
+      return await api<Order>('/api/orders', { body: { productPlanId: plan.id } });
+    } finally {
+      ensuringRef.current = false;
     }
-  }
+  }, []);
+
+  const refresh = useCallback(async () => {
+    setError('');
+    const me = await api<{ id: string }>('/api/auth/me');
+    setMeId(me.id);
+    const next = await ensureOrder();
+    setOrder(next);
+    return next;
+  }, [ensureOrder]);
 
   useEffect(() => {
     if (!getToken()) {
       router.replace('/login');
       return;
     }
-    void refresh().catch((err) => setError(err instanceof Error ? err.message : '불러오기 실패'));
-  }, [router]);
+    void refresh()
+      .catch((err) =>
+        setError(err instanceof Error ? err.message : '불러오기 실패'),
+      )
+      .finally(() => setLoading(false));
+  }, [router, refresh]);
 
-  // 상대방 결제 대기 중 자동 갱신
   usePolling(
-    Boolean(order && order.status !== 'PAID' && !busy),
+    Boolean(order && order.status !== 'PAID' && !busy && !loading),
     async () => {
       const current = await api<Order | null>('/api/orders/current');
       setOrder(current);
-      if (current?.status === 'PAID') router.push('/submissions');
+      if (current?.status === 'PAID') {
+        await goToSubmitAfterPay();
+      }
     },
     3000,
   );
 
-  async function createOrder(productPlanId: string) {
-    setBusy(true);
-    setError('');
+  async function goToSubmitAfterPay() {
     try {
-      const created = await api<Order>('/api/orders', { body: { productPlanId } });
-      setOrder(created);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : '주문 생성 실패');
-    } finally {
-      setBusy(false);
+      const me = await api<AuthUser>('/api/auth/me');
+      if (me.identityVerified) {
+        router.push('/submissions');
+      } else {
+        router.push(identityGateHref('/submissions'));
+      }
+    } catch {
+      router.push(identityGateHref('/submissions'));
     }
   }
 
@@ -98,9 +124,11 @@ export default function OrderPage() {
     setBusy(true);
     setError('');
     try {
-      const updated = await api<Order>('/api/payments/mock-pay', { method: 'POST' });
+      const updated = await api<Order>('/api/payments/mock-pay', {
+        method: 'POST',
+      });
       setOrder(updated);
-      if (updated?.status === 'PAID') router.push('/submissions');
+      if (updated?.status === 'PAID') await goToSubmitAfterPay();
     } catch (err) {
       setError(err instanceof Error ? err.message : '결제 실패');
     } finally {
@@ -114,6 +142,7 @@ export default function OrderPage() {
     try {
       await api('/api/orders/cancel', { method: 'POST' });
       setOrder(null);
+      router.replace('/scope/compare');
     } catch (err) {
       setError(err instanceof Error ? err.message : '주문 취소 실패');
     } finally {
@@ -121,14 +150,55 @@ export default function OrderPage() {
     }
   }
 
+  async function onPullRefresh() {
+    if (busy || pulling) return;
+    setPulling(true);
+    try {
+      const current = await api<Order | null>('/api/orders/current');
+      setOrder(current);
+      if (current?.status === 'PAID') router.push('/submissions');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '새로고침 실패');
+    } finally {
+      setPulling(false);
+    }
+  }
+
+  function onTouchStart(e: TouchEvent) {
+    if (window.scrollY > 0) {
+      touchStartY.current = null;
+      return;
+    }
+    touchStartY.current = e.touches[0]?.clientY ?? null;
+  }
+
+  function onTouchEnd(e: TouchEvent) {
+    const start = touchStartY.current;
+    touchStartY.current = null;
+    if (start == null) return;
+    const end = e.changedTouches[0]?.clientY ?? start;
+    if (end - start >= 72) void onPullRefresh();
+  }
+
   const myPayment = order?.payments.find((p) => p.userId === meId);
-  const perPersonAmount =
-    order?.perPersonAmount ?? plans[0]?.perPersonAmount ?? null;
+  const listPerPerson = order?.productPlan.perPersonAmount ?? null;
+  const salePerPerson = order?.perPersonAmount ?? null;
+  const showLaunch =
+    LAUNCH_DISCOUNT.enabled &&
+    listPerPerson != null &&
+    salePerPerson != null &&
+    salePerPerson < listPerPerson;
+
+  if (loading) return <LoadingBlock />;
 
   return (
-    <main className="shell stack-lg">
+    <main
+      className="shell stack-lg"
+      onTouchStart={onTouchStart}
+      onTouchEnd={onTouchEnd}
+    >
       <div className="topbar">
-        <BackButton href="/scope/compare" />
+        <span style={{ width: 42 }} />
         <BrandMark />
         <span style={{ width: 42 }} />
       </div>
@@ -136,68 +206,121 @@ export default function OrderPage() {
 
       <section className="stack">
         <h1 className="hero-title">결제하기</h1>
-        <p className="muted">
-          {perPersonAmount != null
-            ? `1/N ${perPersonAmount.toLocaleString()}원 각 결제가 진행됩니다`
-            : '1/N 각 결제가 진행됩니다'}
-        </p>
+        {salePerPerson != null ? (
+          <div className="launch-price">
+            {showLaunch ? (
+              <span className="launch-price__tag">{LAUNCH_DISCOUNT.label}</span>
+            ) : null}
+            <p className="launch-price__row" style={{ margin: 0 }}>
+              {showLaunch ? (
+                <span className="launch-price__list">
+                  1/N {formatWon(listPerPerson!)}
+                </span>
+              ) : null}
+              <span className="launch-price__sale">
+                1/N {formatWon(salePerPerson)} 각 결제
+              </span>
+            </p>
+          </div>
+        ) : (
+          <p className="muted">1/N 각 결제가 진행됩니다</p>
+        )}
+        {pulling ? (
+          <p className="muted" style={{ margin: 0 }}>
+            상태 확인 중…
+          </p>
+        ) : (
+          <p className="muted" style={{ margin: 0, fontSize: '0.82rem' }}>
+            위에서 아래로 당겨 상대 결제 상태를 확인할 수 있어요
+          </p>
+        )}
       </section>
 
-      {!order ? (
-        <section className="stack">
-          {!plans.length ? (
-            <p className="muted">
-              합의된 상품이 없습니다. 확인 범위 합의를 먼저 완료해 주세요.
-            </p>
-          ) : null}
-          {plans.map((plan) => (
-            <div className="card stack" key={plan.id}>
-              <strong>서로확인 {plan.name}</strong>
-              <p className="muted">포함 혜택(디지털 인증 약속 평생 무료)</p>
-              <p className="muted">{plan.totalAmount.toLocaleString()}원</p>
-              <button
-                className="btn btn-primary"
-                disabled={busy}
-                onClick={() => void createOrder(plan.id)}
-              >
-                결제하기
-              </button>
-            </div>
-          ))}
-        </section>
-      ) : (
+      {order ? (
         <section className="card stack">
           <strong>서로확인 {order.productPlan.name}</strong>
-          <p className="muted">포함 혜택(디지털 인증 약속 평생 무료)</p>
-          <p className="muted">{order.totalAmount.toLocaleString()}원</p>
+          <div className="stack" style={{ gap: 4 }}>
+            <strong style={{ fontSize: '0.92rem' }}>포함 혜택</strong>
+            <p className="muted" style={{ margin: 0 }}>
+              합의서 작성·서명·인증·보관되는 우리의 합의 기능이 평생 무료로
+              제공됩니다.
+            </p>
+          </div>
+          {showLaunch ? (
+            <div className="launch-price">
+              <p className="launch-price__row">
+                <span className="launch-price__list">
+                  {formatWon(order.productPlan.totalAmount)}
+                </span>
+                <span className="launch-price__sale">
+                  {formatWon(order.totalAmount)}
+                </span>
+              </p>
+            </div>
+          ) : (
+            <p className="muted">{formatWon(order.totalAmount)}</p>
+          )}
           {order.payments.map((p) => (
             <div className="list-card" key={p.id}>
-              <div className="icon-bubble">{p.status === 'PAID' ? '✓' : '…'}</div>
+              <div className="icon-bubble">
+                {p.status === 'PAID' ? '✓' : '…'}
+              </div>
               <div className="label">{p.user.name || p.user.email}</div>
               <span className="muted">
-                {p.amount.toLocaleString()}원 · {p.status === 'PAID' ? '결제 완료' : '미결제'}
+                {formatWon(p.amount)} ·{' '}
+                {p.status === 'PAID' ? '결제 완료' : '미결제'}
               </span>
             </div>
           ))}
           {order.status === 'PAID' ? (
-            <Link className="btn btn-primary" href="/submissions">
+            <button
+              className="btn btn-primary"
+              type="button"
+              disabled={busy}
+              onClick={() => void goToSubmitAfterPay()}
+            >
               자료 제출로 이동
-            </Link>
+            </button>
           ) : myPayment?.status === 'PAID' ? (
             <p className="muted">나의 결제 완료 · 상대방 결제 대기</p>
           ) : (
-            <button className="btn btn-primary" disabled={busy} onClick={() => void mockPay()}>
-              {busy ? '처리 중…' : `1/N 결제 (${order.perPersonAmount.toLocaleString()}원)`}
+            <button
+              className="btn btn-primary"
+              disabled={busy}
+              onClick={() => void mockPay()}
+            >
+              {busy
+                ? '처리 중…'
+                : `1/N 결제 (${formatWon(order.perPersonAmount)})`}
             </button>
           )}
-          <button className="btn btn-secondary" type="button" onClick={() => void refresh()}>
-            상태 새로고침
-          </button>
           {order.status !== 'PAID' ? (
-            <button className="btn btn-ghost" type="button" disabled={busy} onClick={() => void cancelOrder()}>
-              주문 취소
-            </button>
+            <>
+              <Link className="btn btn-secondary" href="/home">
+                나중에
+              </Link>
+              <button
+                className="btn btn-ghost"
+                type="button"
+                disabled={busy}
+                onClick={() => void cancelOrder()}
+              >
+                주문 취소
+              </button>
+            </>
           ) : null}
+        </section>
+      ) : (
+        <section className="card stack">
+          <p className="muted" style={{ margin: 0 }}>
+            주문을 준비하지 못했습니다. 합의 화면에서 다시 시도해 주세요.
+          </p>
+          <Link className="btn btn-primary" href="/scope/compare">
+            합의 화면으로
+          </Link>
+          <Link className="btn btn-secondary" href="/home">
+            나중에
+          </Link>
         </section>
       )}
 

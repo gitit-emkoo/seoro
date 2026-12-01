@@ -1,0 +1,6 @@
+PASS 2020 matched=true | 일반건강검진 결과통보서 양식과 일치합니다. (표제·종합소견·판정·의심/유질환)
+PASS 2025 matched=true | 일반건강검진 결과통보서 양식과 일치합니다. (표제·종합소견·판정·의심/유질환)
+REJECT qual matched=false | 지정된 문서와 일치하지 않습니다. 허용된 문서만 제출할 수 있습니다.
+REJECT marriage matched=false | 지정된 문서와 일치하지 않습니다. 허용된 문서만 제출할 수 있습니다.
+REJECT income matched=false | 지정된 문서와 일치하지 않습니다. 허용된 문서만 제출할 수 있습니다.
+REJECT emp matched=false | 지정된 문서와 일치하지 않습니다. 허용된 문서만 제출할 수 있습니다.

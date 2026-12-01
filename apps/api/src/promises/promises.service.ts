@@ -63,7 +63,20 @@ export class PromisesService {
 
   private documentCode() {
     const stamp = new Date().toISOString().slice(0, 10).replace(/-/g, '');
-    return `SEORO-${stamp}-${randomBytes(3).toString('hex').toUpperCase()}`;
+    // 128bit 랜덤 — 공개 verify brute-force 완화
+    return `SEORO-${stamp}-${randomBytes(16).toString('hex').toUpperCase()}`;
+  }
+
+  private maskName(name: string | null, email: string) {
+    const raw = (name || email || '').trim();
+    if (!raw) return '당사자';
+    if (raw.includes('@')) {
+      const [local] = raw.split('@');
+      if (!local) return '***';
+      return `${local.slice(0, 1)}***@***`;
+    }
+    if (raw.length <= 1) return '*';
+    return `${raw.slice(0, 1)}${'*'.repeat(Math.min(raw.length - 1, 3))}`;
   }
 
   private mapPromise(p: {
@@ -274,30 +287,38 @@ export class PromisesService {
     throw new BadRequestException('현재 상태에서는 서명할 수 없습니다.');
   }
 
+  /**
+   * 공개 진위 확인 — 전문/실명 미노출.
+   * 제목·상태·해시·마스킹된 당사자·서명 시각만 반환.
+   */
   async verifyByCode(documentCode: string) {
+    const code = (documentCode || '').trim();
+    if (!code || code.length > 96) {
+      throw new NotFoundException('인증된 합의를 찾을 수 없습니다.');
+    }
+
     const row = await this.prisma.couplePromise.findUnique({
-      where: { documentCode },
+      where: { documentCode: code },
       include: {
         author: { select: userSelect },
         partner: { select: userSelect },
       },
     });
     if (!row || row.status !== 'COMPLETED') {
-      throw new NotFoundException('인증된 약속을 찾을 수 없습니다.');
+      throw new NotFoundException('인증된 합의를 찾을 수 없습니다.');
     }
     return {
       documentCode: row.documentCode,
       title: row.title,
-      content: row.content,
-      condition: row.condition,
       status: row.status,
       completedAt: row.completedAt,
-      authorName: row.author.name || row.author.email,
-      partnerName: row.partner.name || row.partner.email,
+      authorName: this.maskName(row.author.name, row.author.email),
+      partnerName: this.maskName(row.partner.name, row.partner.email),
       authorSignedAt: row.authorSignedAt,
       partnerSignedAt: row.partnerSignedAt,
       version: row.version,
       contentHash: row.contentHash,
+      note: '공개 확인은 진위·메타만 제공합니다. 전문은 당사자 로그인 후 확인할 수 있습니다.',
     };
   }
 }

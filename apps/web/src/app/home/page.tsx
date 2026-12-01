@@ -8,7 +8,7 @@ import { AvatarPair, BrandMark } from '@/components/ui';
 import { BottomNav } from '@/components/BottomNav';
 import { ProgressSteps } from '@/components/ProgressSteps';
 import { ErrorBlock, LoadingBlock } from '@/components/StateBlock';
-import { api, getToken, setToken } from '@/lib/api';
+import { ApiError, api, getToken, setToken } from '@/lib/api';
 import {
   buildInviteUrl,
   copyText,
@@ -18,7 +18,6 @@ import {
 import {
   fetchJourneyStatus,
   hasSeenMutualResult,
-  promisePromptStorageKey,
   type JourneyStatus,
 } from '@/lib/progress';
 import type { AuthUser, CoupleRoom, CreateRoomResponse } from '@/lib/types';
@@ -38,60 +37,86 @@ export default function VerifyHubPage() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
-  const [showPromisePrompt, setShowPromisePrompt] = useState(false);
-  const [dontShowAgain, setDontShowAgain] = useState(false);
+  /** 방/여정 조회 실패 — 「연결해 주세요」와 구분 */
+  const [hubLoadFailed, setHubLoadFailed] = useState(false);
+
+  async function loadHub() {
+    setLoading(true);
+    setError('');
+    setHubLoadFailed(false);
+    try {
+      const me = await api<AuthUser>('/api/auth/me');
+      if (!me.onboardingCompleted) {
+        router.replace('/onboarding');
+        return;
+      }
+      setUser(me);
+      const myRoom = await api<CoupleRoom | null>('/api/couples/me');
+      setRoom(myRoom);
+      const saved = getInviteToken();
+      if (saved) setInviteToken(saved);
+
+      let status = await fetchJourneyStatus();
+      if (!status) {
+        await new Promise((r) => setTimeout(r, 250));
+        status = await fetchJourneyStatus();
+      }
+      setJourney(status);
+      setHubLoadFailed(false);
+      setError('');
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) {
+        setToken(null);
+        router.replace('/login');
+        return;
+      }
+      setHubLoadFailed(true);
+      setError(
+        err instanceof Error
+          ? err.message
+          : '상태를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.',
+      );
+    } finally {
+      setLoading(false);
+    }
+  }
 
   useEffect(() => {
     if (!getToken()) {
       router.replace('/login');
       return;
     }
-
-    void (async () => {
-      try {
-        const me = await api<AuthUser>('/api/auth/me');
-        if (!me.onboardingCompleted) {
-          router.replace('/onboarding');
-          return;
-        }
-        setUser(me);
-        const myRoom = await api<CoupleRoom | null>('/api/couples/me');
-        setRoom(myRoom);
-        const saved = getInviteToken();
-        if (saved) setInviteToken(saved);
-
-        const status = await fetchJourneyStatus();
-        setJourney(status);
-
-        // 상호 결과를 한 번이라도 본 뒤에만 약속 유도 팝업
-        if (
-          status?.mutualReady &&
-          status.coupleRoomId &&
-          hasSeenMutualResult(status.coupleRoomId)
-        ) {
-          const key = promisePromptStorageKey(status.coupleRoomId);
-          const hidePrompt = localStorage.getItem(key) === '1';
-          if (!hidePrompt) {
-            try {
-              const promises = await api<Array<{ status: string }>>('/api/promises');
-              const hasCompletedPromise = promises.some((p) => p.status === 'COMPLETED');
-              if (!hasCompletedPromise) {
-                setShowPromisePrompt(true);
-              }
-            } catch {
-              setShowPromisePrompt(true);
-            }
-          }
-        }
-      } catch {
-        setToken(null);
-        router.replace('/login');
-        return;
-      } finally {
-        setLoading(false);
-      }
-    })();
+    void loadHub();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [router]);
+
+  // 상대 공개 대기 중·복귀 시 최신 단계(결과)로 맞춤 — 새로고침 없이도 전환
+  useEffect(() => {
+    if (!getToken() || loading) return;
+
+    async function refreshJourney() {
+      const status = await fetchJourneyStatus();
+      if (status) setJourney(status);
+    }
+
+    function onVisible() {
+      if (document.visibilityState === 'visible') void refreshJourney();
+    }
+
+    window.addEventListener('focus', onVisible);
+    document.addEventListener('visibilitychange', onVisible);
+
+    const waitingPartner = journey?.reason === 'WAITING_PARTNER_DISCLOSURE';
+    const poll = waitingPartner
+      ? window.setInterval(() => void refreshJourney(), 4000)
+      : undefined;
+
+    return () => {
+      window.removeEventListener('focus', onVisible);
+      document.removeEventListener('visibilitychange', onVisible);
+      if (poll) window.clearInterval(poll);
+    };
+  }, [loading, journey?.reason]);
 
   useEffect(() => {
     if (!inviteToken) {
@@ -111,11 +136,17 @@ export default function VerifyHubPage() {
 
   const meLabel = user?.name || user?.email || '나';
   const partnerLabel = partner?.name || partner?.email || '상대';
+  // journey 미수신 때는 단계를 추측하지 않음 (예전 scope 폴백이 완료 후에도 항목선택으로 보냄)
   const verifyStep =
     room?.status === 'ACTIVE'
-      ? (journey?.verifyStep ?? 'scope')
+      ? (journey?.verifyStep ?? 'connect')
       : 'connect';
   const verifyComplete = Boolean(journey?.verifyComplete);
+  const seenMutualResult = Boolean(
+    journey?.coupleRoomId &&
+      user?.id &&
+      hasSeenMutualResult(journey.coupleRoomId, user.id),
+  );
 
   async function createRoom() {
     setBusy(true);
@@ -188,21 +219,6 @@ export default function VerifyHubPage() {
     router.replace('/login');
   }
 
-  function closePromisePrompt(hideForever: boolean) {
-    if (hideForever && journey?.coupleRoomId) {
-      localStorage.setItem(promisePromptStorageKey(journey.coupleRoomId), '1');
-    }
-    setShowPromisePrompt(false);
-  }
-
-  function goToAppHome() {
-    if (dontShowAgain && journey?.coupleRoomId) {
-      localStorage.setItem(promisePromptStorageKey(journey.coupleRoomId), '1');
-    }
-    setShowPromisePrompt(false);
-    router.push('/app');
-  }
-
   const activeTitle = (() => {
     if (verifyComplete) return '서로 확인이 완료되었어요';
     switch (journey?.reason) {
@@ -218,8 +234,10 @@ export default function VerifyHubPage() {
         return '결과를 확인해 보세요';
       case 'WAITING_PARTNER_DISCLOSURE':
         return '상대 공개를 기다려 주세요';
+      case 'MUTUAL_READY':
+        return '서로 확인이 완료되었어요';
       default:
-        return '함께 확인해 볼까요';
+        return journey ? '함께 확인해 볼까요' : '진행 상태를 확인하는 중이에요';
     }
   })();
 
@@ -244,21 +262,45 @@ export default function VerifyHubPage() {
 
       <ProgressSteps current={verifyStep} completed={verifyComplete} />
 
-      {!room ? (
+      {hubLoadFailed && !room ? (
         <>
           <section className="stack">
-            <h1 className="hero-title">커플 공간을 만들어 주세요</h1>
+            <h1 className="hero-title">상태를 불러오지 못했어요</h1>
             <p className="hub-status">
-              커플 공간을 만들거나 초대받았어요로 가 주세요
+              잠시 후 다시 시도해 주세요. 연결이 끊긴 것은 아닐 수 있어요.
+            </p>
+          </section>
+          <section className="stack">
+            <button
+              className="btn btn-primary"
+              type="button"
+              disabled={busy || loading}
+              onClick={() => {
+                setBusy(true);
+                void loadHub().finally(() => setBusy(false));
+              }}
+            >
+              {busy || loading ? '불러오는 중…' : '다시 불러오기'}
+            </button>
+          </section>
+        </>
+      ) : null}
+
+      {!hubLoadFailed && !room ? (
+        <>
+          <section className="stack">
+            <h1 className="hero-title">상대와 연결해 주세요</h1>
+            <p className="hub-status">
+              연결 코드를 만들거나, 초대 코드를 입력해 주세요
             </p>
           </section>
 
-          <section className="card card-soft stack">
+          <section className="stack">
             <button className="btn btn-primary" onClick={createRoom} disabled={busy}>
-              커플공간 생성
+              연결 코드 생성
             </button>
             <Link className="btn btn-secondary" href="/invite">
-              초대받았어요
+              초대 코드 입력
             </Link>
           </section>
         </>
@@ -333,7 +375,7 @@ export default function VerifyHubPage() {
             <h1 className="hero-title">{activeTitle}</h1>
             <p className="hub-status">
               {verifyComplete
-                ? '결과를 다시 보거나, 우리의 약속으로 이어갈 수 있어요.'
+                ? '결과를 다시 보거나, 우리의 합의로 이어갈 수 있어요.'
                 : `${partnerLabel}님과 연결되었습니다.`}
             </p>
             <AvatarPair
@@ -355,7 +397,7 @@ export default function VerifyHubPage() {
             />
           </section>
 
-          <section className="card card-soft stack">
+          <section className="stack">
             {journey?.cta ? (
               journey.ctaDisabled ? (
                 <>
@@ -370,56 +412,54 @@ export default function VerifyHubPage() {
                 </>
               ) : (
                 <Link className="btn btn-primary" href={journey.cta.href}>
-                  {verifyComplete ? '결과 보기' : journey.cta.label}
+                  {verifyComplete
+                    ? seenMutualResult
+                      ? '결과 다시 보기'
+                      : '결과 보기'
+                    : journey.cta.label}
                 </Link>
               )
             ) : (
-              <Link className="btn btn-primary" href="/scope">
-                확인 항목 선택하기
-              </Link>
+              <button
+                className="btn btn-primary"
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  setBusy(true);
+                  void fetchJourneyStatus()
+                    .then((status) => {
+                      if (status) setJourney(status);
+                      else setToast('상태를 다시 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.');
+                    })
+                    .finally(() => setBusy(false));
+                }}
+              >
+                진행 상태 다시 불러오기
+              </button>
             )}
-            {verifyComplete || journey?.promiseUnlocked ? (
-              <Link className="btn btn-secondary" href="/app">
-                우리의 약속 열기
-              </Link>
-            ) : null}
           </section>
         </>
       ) : null}
 
       {toast ? <p className="muted">{toast}</p> : null}
-      {error ? <ErrorBlock message={error} /> : null}
-
-      {showPromisePrompt ? (
-        <div className="modal-backdrop" role="presentation">
-          <div className="modal-card stack" role="dialog" aria-modal="true">
-            <strong>서로에 대한 확인이 끝났어요</strong>
-            <p className="muted">
-              우리의 약속 기능이 열렸어요. 이 공간은 <strong>무료 구독 중</strong>이라
-              평생 무료로 사용할 수 있어요.
-            </p>
-            <p className="muted">이제 첫 약속을 만들어 보세요.</p>
-            <label className="check-row">
-              <input
-                type="checkbox"
-                checked={dontShowAgain}
-                onChange={(e) => setDontShowAgain(e.target.checked)}
-              />
-              <span>다시 보지 않기</span>
-            </label>
-            <button className="btn btn-primary" type="button" onClick={goToAppHome}>
-              확인
-            </button>
-            <button
-              className="btn btn-ghost"
-              type="button"
-              onClick={() => closePromisePrompt(dontShowAgain)}
-            >
-              닫기
-            </button>
-          </div>
-        </div>
+      {error && room ? <ErrorBlock message={error} /> : null}
+      {error && hubLoadFailed && !room ? (
+        <p className="muted" style={{ textAlign: 'center', margin: 0, fontSize: '0.84rem' }}>
+          {error.includes('Too Many') || error.includes('Throttler')
+            ? '요청이 잠시 많았어요. 조금 기다렸다가 다시 불러와 주세요.'
+            : error}
+        </p>
       ) : null}
+
+      {/* 하단 내비는 mutualReady 이후만 — 그 전·상대 탈퇴 후에도 계정 탈퇴 가능해야 함 */}
+      {!journey?.mutualReady ? (
+        <p className="muted" style={{ textAlign: 'center', margin: '8px 0 0', fontSize: '0.84rem' }}>
+          <Link href="/my/withdraw" style={{ color: 'inherit', textDecoration: 'underline' }}>
+            회원 탈퇴
+          </Link>
+        </p>
+      ) : null}
+
       <BottomNav />
     </main>
   );

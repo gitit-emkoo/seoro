@@ -2,11 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
-import {
-  invalidateAvatarCache,
-  loadAvatarObjectUrl,
-  uploadMyAvatar,
-} from '@/lib/avatar';
+import { loadAvatarObjectUrl, uploadMyAvatar } from '@/lib/avatar';
 
 export function BackButton({ href = '/' }: { href?: string }) {
   return (
@@ -21,6 +17,30 @@ export function BackButton({ href = '/' }: { href?: string }) {
 function avatarGlyph(label: string) {
   const ch = (label || '?').trim().slice(0, 1) || '?';
   return /[a-z]/i.test(ch) ? ch.toUpperCase() : ch;
+}
+
+export function UserAvatar({
+  label,
+  userId,
+  hasAvatar,
+  editable,
+  onUpdated,
+}: {
+  label: string;
+  userId?: string;
+  hasAvatar?: boolean;
+  editable?: boolean;
+  onUpdated?: () => void;
+}) {
+  return (
+    <AvatarBubble
+      label={label}
+      userId={userId}
+      hasAvatar={hasAvatar}
+      editable={editable}
+      onUpdated={onUpdated}
+    />
+  );
 }
 
 function AvatarBubble({
@@ -61,8 +81,8 @@ function AvatarBubble({
     setError('');
     try {
       await uploadMyAvatar(file);
-      invalidateAvatarCache(userId);
-      const url = await loadAvatarObjectUrl(userId);
+      // HTTP 캐시 때문에 이전 이미지가 남을 수 있어 bust 로드
+      const url = await loadAvatarObjectUrl(userId, { bust: true });
       setSrc(url);
       onUpdated?.();
     } catch (err) {
@@ -90,7 +110,11 @@ function AvatarBubble({
         className={`avatar avatar-editable${busy ? ' is-busy' : ''}`}
         aria-label="내 프로필 사진 변경"
         disabled={busy}
-        onClick={() => inputRef.current?.click()}
+        onClick={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          inputRef.current?.click();
+        }}
       >
         {content}
       </button>
@@ -156,11 +180,11 @@ export function AvatarPair({
   );
 }
 
-export function BrandMark() {
+export function BrandMark(_props?: { wordmark?: boolean }) {
   return (
-    <div className="brand-mark">
+    <div className="brand-mark brand-mark--wordmark">
       <span className="brand-dot" />
-      서로
+      SEORO
     </div>
   );
 }

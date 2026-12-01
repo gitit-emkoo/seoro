@@ -9,8 +9,6 @@ import { api } from '@/lib/api';
 type VerifyResult = {
   documentCode: string;
   title: string;
-  content: string;
-  condition: string;
   status: string;
   completedAt: string | null;
   authorName: string;
@@ -19,9 +17,10 @@ type VerifyResult = {
   partnerSignedAt: string | null;
   version: number;
   contentHash: string | null;
+  note?: string;
 };
 
-/** 공개 진위 확인 (QR 랜딩, 로그인 불필요) */
+/** 공개 진위 확인 (QR 랜딩, 로그인 불필요) — 전문·실명 미노출 */
 export default function PromiseVerifyPage() {
   const params = useParams<{ documentCode: string }>();
   const [data, setData] = useState<VerifyResult | null>(null);
@@ -46,8 +45,8 @@ export default function PromiseVerifyPage() {
       </div>
 
       <section className="stack">
-        <h1 className="hero-title">약속 진위 확인</h1>
-        <p className="muted">SEORO에 보관된 원본과 일치하는지 확인합니다.</p>
+        <h1 className="hero-title">합의 진위 확인</h1>
+        <p className="muted">SEORO에 보관된 문서의 진위·메타 정보를 확인합니다.</p>
       </section>
 
       {error ? (
@@ -61,16 +60,10 @@ export default function PromiseVerifyPage() {
         <section className="card stack">
           <p className="eyebrow">Verified</p>
           <strong>{data.title}</strong>
-          <div className="export-body stack">
-            <strong>내용</strong>
-            <p className="export-body__text">{data.content}</p>
-            {data.condition?.trim() ? (
-              <>
-                <strong>조건</strong>
-                <p className="export-body__text">{data.condition}</p>
-              </>
-            ) : null}
-          </div>
+          <p className="muted">
+            {data.note ||
+              '공개 확인은 진위·메타만 제공합니다. 전문은 당사자 로그인 후 확인할 수 있습니다.'}
+          </p>
           <div className="meta">
             <span>인증번호</span>
             <span>{data.documentCode}</span>

@@ -3,15 +3,17 @@ import {
   Get,
   Param,
   Post,
-  UploadedFile,
+  UploadedFiles,
   UseGuards,
   UseInterceptors,
   Res,
   Body,
+  BadRequestException,
 } from '@nestjs/common';
-import { FileInterceptor } from '@nestjs/platform-express';
+import { FilesInterceptor } from '@nestjs/platform-express';
 import { IsString } from 'class-validator';
 import type { Response } from 'express';
+import { memoryStorage } from 'multer';
 import { AuthUser, CurrentUser } from '../auth/current-user.decorator';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { StorageService } from '../storage/storage.service';
@@ -35,14 +37,52 @@ export class SubmissionsController {
     return this.submissionsService.listMine(user.id);
   }
 
+  @Get('me/item/:verificationItemId')
+  meItem(
+    @CurrentUser() user: AuthUser,
+    @Param('verificationItemId') verificationItemId: string,
+  ) {
+    return this.submissionsService.getMineByItem(user.id, verificationItemId);
+  }
+
   @Post('upload')
-  @UseInterceptors(FileInterceptor('file'))
+  @UseInterceptors(
+    FilesInterceptor('files', 20, {
+      storage: memoryStorage(),
+      limits: { fileSize: 10 * 1024 * 1024 },
+    }),
+  )
   upload(
     @CurrentUser() user: AuthUser,
-    @UploadedFile() file: Express.Multer.File,
+    @UploadedFiles() files: Express.Multer.File[],
     @Body() dto: UploadDto,
   ) {
-    return this.submissionsService.upload(user.id, dto.verificationItemId, file);
+    if (!files?.length) {
+      throw new BadRequestException('파일이 필요합니다.');
+    }
+    return this.submissionsService.upload(
+      user.id,
+      dto.verificationItemId,
+      files,
+    );
+  }
+
+  /** 부동산 해당없음 */
+  @Post('declare-none')
+  declareNone(
+    @CurrentUser() user: AuthUser,
+    @Body() dto: UploadDto,
+  ) {
+    return this.submissionsService.declareNone(
+      user.id,
+      dto.verificationItemId,
+    );
+  }
+
+  /** 전체 제출 후 2차 일괄 검증 */
+  @Post('verify-batch')
+  verifyBatch(@CurrentUser() user: AuthUser) {
+    return this.submissionsService.verifyBatch(user.id);
   }
 
   @Get(':id/file')

@@ -1,0 +1,128 @@
+[
+  {
+    "rel": "assets_debt/credit4u_credit_report.pdf",
+    "title": "Secure document (2D Barcode",
+    "pages": 2,
+    "maxDim": {
+      "w": 2284,
+      "h": 2879
+    },
+    "media": "0.0 0.0 595.32001 841.92004",
+    "size": 588398,
+    "imageCount": 6
+  },
+  {
+    "rel": "assets_deposit/accountinfo_hana.pdf",
+    "title": "계좌 상세내역",
+    "pages": 1,
+    "maxDim": {
+      "w": 8,
+      "h": 8
+    },
+    "media": "0.0 0.0 595.32001 841.92004",
+    "size": 97162,
+    "imageCount": 1
+  },
+  {
+    "rel": "assets_deposit/accountinfo_kb.pdf",
+    "title": "계좌 상세내역",
+    "pages": 1,
+    "maxDim": {
+      "w": 8,
+      "h": 8
+    },
+    "media": "0.0 0.0 595.32001 841.92004",
+    "size": 112087,
+    "imageCount": 1
+  },
+  {
+    "rel": "income_job/income_amount_2024.pdf",
+    "title": "Secure document (2D Barcode",
+    "pages": 1,
+    "maxDim": {
+      "w": 2534,
+      "h": 378
+    },
+    "media": "0.0 0.0 595.32001 841.92004",
+    "size": 794615,
+    "imageCount": 7
+  },
+  {
+    "rel": "income_job/income_amount_2025.pdf",
+    "title": "Secure document (2D Barcode",
+    "pages": 1,
+    "maxDim": {
+      "w": 2534,
+      "h": 378
+    },
+    "media": "0.0 0.0 595.32001 841.92004",
+    "size": 794732,
+    "imageCount": 7
+  },
+  {
+    "rel": "income_job/withholding_2024.pdf",
+    "title": "print",
+    "pages": 3,
+    "maxDim": null,
+    "media": "0.0 0.0 595.32001 841.92004",
+    "size": 901024,
+    "imageCount": 0
+  },
+  {
+    "rel": "income_job/withholding_2025.pdf",
+    "title": "print",
+    "pages": 3,
+    "maxDim": null,
+    "media": "0.0 0.0 595.32001 841.92004",
+    "size": 911630,
+    "imageCount": 0
+  },
+  {
+    "rel": "marriage/marriage_relation_detail.pdf",
+    "title": "PtMrgRltCertAc.ozr",
+    "pages": 1,
+    "maxDim": {
+      "w": 481,
+      "h": 470
+    },
+    "media": "0.0 0.0 595.32001 841.92004",
+    "size": 300637,
+    "imageCount": 3
+  },
+  {
+    "rel": "reject/employment_certificate.pdf",
+    "title": null,
+    "pages": 1,
+    "maxDim": {
+      "w": 271,
+      "h": 159
+    },
+    "media": "0 0 595.32 841.92",
+    "size": 66921,
+    "imageCount": 2
+  },
+  {
+    "rel": "reject/family_relation.pdf",
+    "title": "PtFmyrltCertAc.ozr",
+    "pages": 1,
+    "maxDim": {
+      "w": 481,
+      "h": 470
+    },
+    "media": "0.0 0.0 595.32001 841.92004",
+    "size": 309842,
+    "imageCount": 3
+  },
+  {
+    "rel": "reject/health_qualification.pdf",
+    "title": null,
+    "pages": 1,
+    "maxDim": {
+      "w": 516,
+      "h": 516
+    },
+    "media": "0 0 595 842",
+    "size": 180676,
+    "imageCount": 5
+  }
+]

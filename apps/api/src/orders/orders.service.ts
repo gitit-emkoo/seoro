@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -36,6 +37,35 @@ export class OrdersService {
     return order;
   }
 
+  /** 마이 — 내 결제 1건 요약 (서로확인은 1회 결제) */
+  async getMyReceipt(userId: string) {
+    await this.coupleAccess.requireActiveMembership(userId);
+
+    const payment = await this.prisma.payment.findFirst({
+      where: {
+        userId,
+        status: { in: ['PAID', 'REFUNDED'] },
+      },
+      orderBy: [{ paidAt: 'desc' }, { createdAt: 'desc' }],
+      include: {
+        order: {
+          include: { productPlan: { select: { name: true, code: true } } },
+        },
+      },
+    });
+
+    if (!payment) return null;
+
+    return {
+      planName: payment.order.productPlan.name,
+      planCode: payment.order.productPlan.code,
+      myAmount: payment.amount,
+      coupleTotal: payment.order.totalAmount,
+      paidAt: payment.paidAt,
+      status: payment.status,
+    };
+  }
+
   async createFromAgreement(userId: string, productPlanId: string) {
     const membership = await this.coupleAccess.requireActiveMembership(userId);
     const roomId = membership.coupleRoomId;
@@ -64,20 +94,25 @@ export class OrdersService {
       throw new BadRequestException('양측 연결 후 주문이 가능합니다.');
     }
 
+    // 출시 기념 50% — 플랜 정가 유지, 주문·결제액만 할인가
+    const LAUNCH_RATE = 0.5;
+    const totalAmount = Math.round(plan.totalAmount * LAUNCH_RATE);
+    const perPersonAmount = Math.round(plan.perPersonAmount * LAUNCH_RATE);
+
     const order = await this.prisma.$transaction(async (tx) => {
       const created = await tx.order.create({
         data: {
           coupleRoomId: roomId,
           productPlanId: plan.id,
           scopeAgreementId: agreement.id,
-          totalAmount: plan.totalAmount,
-          perPersonAmount: plan.perPersonAmount,
+          totalAmount,
+          perPersonAmount,
           status: 'AWAITING_PAYMENT',
           expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
           payments: {
             create: members.map((m) => ({
               userId: m.userId,
-              amount: plan.perPersonAmount,
+              amount: perPersonAmount,
               status: 'UNPAID',
               paymentProvider: 'MOCK',
             })),
@@ -137,6 +172,13 @@ export class OrdersService {
   }
 
   async mockPay(userId: string) {
+    if (
+      process.env.NODE_ENV === 'production' &&
+      process.env.ALLOW_MOCK_PAY !== 'true'
+    ) {
+      throw new ForbiddenException('운영 환경에서는 모의 결제를 사용할 수 없습니다.');
+    }
+
     const order = await this.getCurrent(userId);
     if (!order) {
       throw new NotFoundException('진행 중인 주문이 없습니다.');

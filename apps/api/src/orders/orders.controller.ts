@@ -19,6 +19,11 @@ export class OrdersController {
     return this.ordersService.getCurrent(user.id);
   }
 
+  @Get('orders/my-receipt')
+  myReceipt(@CurrentUser() user: AuthUser) {
+    return this.ordersService.getMyReceipt(user.id);
+  }
+
   @Post('orders')
   create(@CurrentUser() user: AuthUser, @Body() dto: CreateOrderDto) {
     return this.ordersService.createFromAgreement(user.id, dto.productPlanId);

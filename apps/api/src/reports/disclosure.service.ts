@@ -76,10 +76,12 @@ export class DisclosureService {
 
   async consent(userId: string) {
     const membership = await this.coupleAccess.requireActiveMembership(userId);
-    await this.submissionsService.assertAllSubmitted(
+    // 공유만 검증기준 통과 필수 (결과보기는 추가확인이어도 가능)
+    await this.submissionsService.assertShareReady(
       membership.coupleRoomId,
       userId,
     );
+
     return this.prisma.disclosureConsent.upsert({
       where: {
         coupleRoomId_userId: {

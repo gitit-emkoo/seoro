@@ -3,7 +3,8 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { BackButton, BrandMark } from '@/components/ui';
+import { BrandMark } from '@/components/ui';
+import { LoadingBlock } from '@/components/StateBlock';
 import { api, getToken } from '@/lib/api';
 import { usePolling } from '@/lib/usePolling';
 
@@ -47,6 +48,8 @@ export default function ScopeComparePage() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [live, setLive] = useState(false);
+  /** 합의는 됐는데 주문 없음(취소 후) → 결제 CTA만 노출 */
+  const [readyForPay, setReadyForPay] = useState(false);
   const prevRef = useRef<CompareData | null>(null);
   const redirectedRef = useRef(false);
 
@@ -56,6 +59,28 @@ export default function ScopeComparePage() {
     setLive(false);
     router.replace('/order');
   }, [router]);
+
+  /** 합의 완료 + 진행 중 주문 있을 때만 자동 이동. 주문 취소 후엔 머무름. */
+  const maybeGoToOrder = useCallback(
+    async (res: CompareData) => {
+      if (res.agreement?.status !== 'AGREED') {
+        setReadyForPay(false);
+        return;
+      }
+      try {
+        const current = await api<{ id: string } | null>('/api/orders/current');
+        if (current) {
+          setReadyForPay(false);
+          goToOrder();
+        } else {
+          setReadyForPay(true);
+        }
+      } catch {
+        setReadyForPay(true);
+      }
+    },
+    [goToOrder],
+  );
 
   const applyCompare = useCallback(
     (res: CompareData, forceDraft: boolean) => {
@@ -78,11 +103,9 @@ export default function ScopeComparePage() {
         setDraft(nextDraft);
       }
 
-      if (res.agreement?.status === 'AGREED') {
-        goToOrder();
-      }
+      void maybeGoToOrder(res);
     },
-    [goToOrder],
+    [maybeGoToOrder],
   );
 
   const load = useCallback(
@@ -130,6 +153,7 @@ export default function ScopeComparePage() {
       });
       await load(true);
       if (agreement.status === 'AGREED') {
+        // 확정 직후는 주문 생성·결제로 진입
         goToOrder();
       }
     } catch (err) {
@@ -140,11 +164,14 @@ export default function ScopeComparePage() {
   }
 
   if (!data) {
-    return (
-      <main className="shell">
-        <p className="muted">{error || '불러오는 중…'}</p>
-      </main>
-    );
+    if (error) {
+      return (
+        <main className="shell">
+          <p className="error">{error}</p>
+        </main>
+      );
+    }
+    return <LoadingBlock />;
   }
 
   const [memberA, memberB] = data.members;
@@ -163,7 +190,7 @@ export default function ScopeComparePage() {
   return (
     <main className="shell stack-lg">
       <div className="topbar">
-        <BackButton href="/scope" />
+        <span style={{ width: 42 }} />
         <BrandMark />
         <span style={{ width: 42 }} />
       </div>
@@ -239,13 +266,19 @@ export default function ScopeComparePage() {
               합의된 항목 {agreedCount}개, 합의중인 항목 {pendingCount}개
             </strong>
             <p className="muted">
-              {data.awaitingAgreement.length
-                ? '선택이 다른 항목이 있어요. 양쪽 선택을 맞춘 뒤에만 합의·결제로 넘어갈 수 있어요.'
-                : myApproval
-                  ? '상대방 승인을 기다리는 중이에요.'
-                  : '양측이 같은 목록에 동의해야 다음 단계로 갈 수 있어요.'}
+              {data.agreement?.status === 'AGREED' && readyForPay
+                ? '합의가 완료됐어요. 결제를 이어가거나 선택을 다시 고를 수 있어요.'
+                : data.awaitingAgreement.length
+                  ? '선택이 다른 항목이 있어요. 양쪽 선택을 맞춘 뒤에만 합의·결제로 넘어갈 수 있어요.'
+                  : myApproval
+                    ? '상대방 승인을 기다리는 중이에요.'
+                    : '항목이 서로 같아요. 확정하면 다음 단계로 진행해요.'}
             </p>
-            {data.agreement?.status === 'AGREED' ? (
+            {data.agreement?.status === 'AGREED' && readyForPay ? (
+              <Link className="btn btn-primary" href="/order">
+                결제하러 가기
+              </Link>
+            ) : data.agreement?.status === 'AGREED' ? (
               <button className="btn btn-primary" type="button" disabled>
                 결제 화면으로 이동 중…
               </button>
@@ -263,7 +296,7 @@ export default function ScopeComparePage() {
                 onClick={approve}
                 disabled={busy || !draft.length}
               >
-                {busy ? '처리 중…' : '이 목록으로 합의하기'}
+                {busy ? '처리 중…' : '선택한 항목 확정하기'}
               </button>
             )}
           </section>

@@ -1,9 +1,13 @@
 import { IsEmail, IsString, MinLength } from 'class-validator';
 
-/** 테스트용: 이메일만으로 비밀번호 재설정 (인증메일 없음) */
+/** 기존 비밀번호 확인 후 새 비밀번호로 변경 */
 export class ResetPasswordDto {
   @IsEmail()
   email!: string;
+
+  @IsString()
+  @MinLength(1)
+  currentPassword!: string;
 
   @IsString()
   @MinLength(8)
