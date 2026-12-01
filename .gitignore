@@ -47,3 +47,5 @@ _ref
 .turbo
 *.pem
 .vercel
+.open-next
+.wrangler
