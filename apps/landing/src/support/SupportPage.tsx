@@ -58,7 +58,7 @@ export function SupportPage({ logoSrc, onBack }: SupportPageProps) {
       <header className="legal__header">
         <a
           className="logo"
-          href="#top"
+          href="/"
           onClick={(e) => {
             e.preventDefault()
             onBack()
@@ -77,7 +77,7 @@ export function SupportPage({ logoSrc, onBack }: SupportPageProps) {
         <p className="support__lead">
           남겨 주신 내용은 메일로 전달됩니다. 영업일 기준 순차적으로 답변드립니다. 자주
           묻는 내용은{' '}
-          <a className="support__inline-link" href="#faq">
+          <a className="support__inline-link" href="/#faq">
             자주 하는 질문
           </a>
           을 먼저 확인해 보세요.

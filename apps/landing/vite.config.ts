@@ -18,7 +18,12 @@ export default defineConfig(({ mode }) => {
         },
       },
     ],
+    appType: 'spa',
     server: {
+      port: 3000,
+      strictPort: true,
+    },
+    preview: {
       port: 3000,
       strictPort: true,
     },
