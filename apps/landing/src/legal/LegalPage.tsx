@@ -57,7 +57,7 @@ export function LegalPage({
   return (
     <div className="legal">
       <header className="legal__header">
-        <a className="logo" href="#top" onClick={(e) => { e.preventDefault(); onBack() }}>
+        <a className="logo" href="/" onClick={(e) => { e.preventDefault(); onBack() }}>
           <img src={logoSrc} alt="" width={28} height={28} />
           SEORO
         </a>

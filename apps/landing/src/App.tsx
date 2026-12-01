@@ -13,6 +13,12 @@ import {
   termsMeta,
   termsSections,
 } from './legal/content'
+import {
+  applyDocumentSeo,
+  migrateHashRoute,
+  routeFromLocation,
+  type Route,
+} from './routing'
 import { SupportPage } from './support/SupportPage'
 
 const images = {
@@ -21,16 +27,6 @@ const images = {
   reframe: '/images/reframe.png',
   difference: '/images/difference.png',
   logo: '/seoro_logo.png',
-}
-
-type Route = 'home' | 'terms' | 'privacy' | 'contact'
-
-function routeFromHash(): Route {
-  const hash = window.location.hash.replace(/^#/, '')
-  if (hash === 'terms') return 'terms'
-  if (hash === 'privacy') return 'privacy'
-  if (hash === 'contact' || hash === 'support') return 'contact'
-  return 'home'
 }
 
 function scrollToHashTarget() {
@@ -46,25 +42,35 @@ function scrollToHashTarget() {
 
 /** C · Clear Careful + 히어로 seoro_bg */
 function App() {
-  const [route, setRoute] = useState<Route>(() =>
-    typeof window === 'undefined' ? 'home' : routeFromHash(),
-  )
+  const [route, setRoute] = useState<Route>(() => {
+    if (typeof window === 'undefined') return 'home'
+    migrateHashRoute()
+    return routeFromLocation()
+  })
 
   useEffect(() => {
-    const onHash = () => {
-      const next = routeFromHash()
+    const sync = () => {
+      migrateHashRoute()
+      const next = routeFromLocation()
       setRoute(next)
+      applyDocumentSeo(next)
       if (next !== 'home') {
         window.scrollTo({ top: 0 })
         return
       }
       scrollToHashTarget()
     }
-    window.addEventListener('hashchange', onHash)
-    return () => window.removeEventListener('hashchange', onHash)
+    window.addEventListener('hashchange', sync)
+    window.addEventListener('popstate', sync)
+    sync()
+    return () => {
+      window.removeEventListener('hashchange', sync)
+      window.removeEventListener('popstate', sync)
+    }
   }, [])
 
   useEffect(() => {
+    applyDocumentSeo(route)
     if (route !== 'home') {
       window.scrollTo({ top: 0 })
       return
@@ -73,8 +79,9 @@ function App() {
   }, [route])
 
   function goHome() {
-    window.location.hash = 'top'
+    window.history.pushState(null, '', '/')
     setRoute('home')
+    applyDocumentSeo('home')
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
@@ -281,7 +288,7 @@ function App() {
               </h2>
               <p className="lead">
                 서비스 이용 전에 많이 궁금해하시는 내용입니다. 더 궁금한 점은{' '}
-                <a className="inline-link" href="#contact">
+                <a className="inline-link" href="/contact">
                   고객문의
                 </a>
                 로 남겨 주세요.
@@ -335,7 +342,7 @@ function App() {
                 <p className="footer__nav-label">고객지원</p>
                 <div className="footer__nav-links">
                   <a href="#faq">자주 하는 질문</a>
-                  <a className="footer__nav-cta" href="#contact">
+                  <a className="footer__nav-cta" href="/contact">
                     고객문의
                   </a>
                 </div>
@@ -345,11 +352,11 @@ function App() {
 
           <div className="footer__policy-band">
             <nav className="footer__policy" aria-label="약관">
-              <a href="#terms">이용약관</a>
+              <a href="/terms">이용약관</a>
               <span className="footer__dot" aria-hidden>
                 ·
               </span>
-              <a href="#privacy">개인정보처리방침</a>
+              <a href="/privacy">개인정보처리방침</a>
               <span className="footer__dot" aria-hidden>
                 ·
               </span>
