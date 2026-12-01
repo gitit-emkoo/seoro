@@ -1,33 +1,30 @@
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { useState } from 'react'
 
-const promiseImage = '/images/promise-02-anim.svg'
-const promiseAlt = '약속 문서에 서명하는 과정 일러스트'
-
 const stages = [
   {
     id: 'define',
     num: '01',
     title: '약속',
     body: '함께 지키고 싶은 관계의 약속을 서로 이야기하며 정합니다.',
-    image: promiseImage,
-    alt: promiseAlt,
+    image: '/images/promise-01-anim.svg',
+    alt: '관계의 약속을 함께 정하는 화면 일러스트',
   },
   {
     id: 'sign',
     num: '02',
     title: '서명',
     body: '정해진 약속에 각자 서명하며, 말로만 끝나지 않는 다짐을 만듭니다.',
-    image: promiseImage,
-    alt: promiseAlt,
+    image: '/images/promise-02-anim.svg',
+    alt: '약속 문서에 서명하는 과정 일러스트',
   },
   {
     id: 'record',
     num: '03',
     title: '인증된 기록',
     body: '약속은 SEORO에 기록되어, 관계를 위한 다짐으로 쌓여갑니다.',
-    image: promiseImage,
-    alt: promiseAlt,
+    image: '/images/promise-03-anim.svg',
+    alt: '인증된 약속 기록이 쌓이는 화면 일러스트',
   },
 ]
 

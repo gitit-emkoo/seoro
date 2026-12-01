@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
 import './App.css'
+import { DesktopNotice } from './components/DesktopNotice'
 import { EmpathySection } from './components/EmpathySection'
 import { FaqAccordion } from './components/FaqAccordion'
 import { HowItWorks } from './components/HowItWorks'
+import { LoopVideo } from './components/LoopVideo'
 import { NotFoundPage } from './components/NotFoundPage'
 import { PromiseFlow } from './components/PromiseFlow'
 import { Reveal } from './components/Reveal'
@@ -23,10 +25,22 @@ import {
 import { SupportPage } from './support/SupportPage'
 
 const images = {
-  hero: '/images/seoro_bg.png',
-  empathy: '/images/empathy.png',
-  reframe: '/images/reframe.png',
-  difference: '/images/difference.png',
+  hero: {
+    video: '/images/hero.mp4',
+    poster: '/images/seoro_bg.png',
+  },
+  empathy: {
+    video: '/images/empathy.mp4',
+    poster: '/images/empathy.png',
+  },
+  reframe: {
+    video: '/images/reframe.mp4',
+    poster: '/images/reframe.png',
+  },
+  difference: {
+    video: '/images/difference.mp4',
+    poster: '/images/difference.png',
+  },
   logo: '/seoro_logo.png',
 }
 
@@ -88,39 +102,56 @@ function App() {
 
   if (route === 'terms') {
     return (
-      <LegalPage
-        title={termsMeta.title}
-        effectiveDate={termsMeta.effectiveDate}
-        sections={termsSections}
-        logoSrc={images.logo}
-        onBack={goHome}
-      />
+      <>
+        <DesktopNotice />
+        <LegalPage
+          title={termsMeta.title}
+          effectiveDate={termsMeta.effectiveDate}
+          sections={termsSections}
+          logoSrc={images.logo}
+          onBack={goHome}
+        />
+      </>
     )
   }
 
   if (route === 'privacy') {
     return (
-      <LegalPage
-        title={privacyMeta.title}
-        effectiveDate={privacyMeta.effectiveDate}
-        intro={privacyIntro}
-        sections={privacySections}
-        logoSrc={images.logo}
-        onBack={goHome}
-      />
+      <>
+        <DesktopNotice />
+        <LegalPage
+          title={privacyMeta.title}
+          effectiveDate={privacyMeta.effectiveDate}
+          intro={privacyIntro}
+          sections={privacySections}
+          logoSrc={images.logo}
+          onBack={goHome}
+        />
+      </>
     )
   }
 
   if (route === 'contact') {
-    return <SupportPage logoSrc={images.logo} onBack={goHome} />
+    return (
+      <>
+        <DesktopNotice />
+        <SupportPage logoSrc={images.logo} onBack={goHome} />
+      </>
+    )
   }
 
   if (route === 'notfound') {
-    return <NotFoundPage logoSrc={images.logo} onHome={goHome} />
+    return (
+      <>
+        <DesktopNotice />
+        <NotFoundPage logoSrc={images.logo} onHome={goHome} />
+      </>
+    )
   }
 
   return (
     <div className="site">
+      <DesktopNotice />
       <header className="header">
         <a className="logo" href="#top">
           <img src={images.logo} alt="" width={28} height={28} />
@@ -134,9 +165,14 @@ function App() {
       <main id="top">
         <section className="hero" aria-label="SEORO 소개">
           <div className="hero__media" aria-hidden="true">
-            <img src={images.hero} alt="" fetchPriority="high" />
-            <div className="hero__veil" />
+            <LoopVideo
+              className="hero__video"
+              src={images.hero.video}
+              poster={images.hero.poster}
+              alt=""
+            />
           </div>
+          <div className="hero__veil" aria-hidden="true" />
           <div className="hero__content">
             <Reveal>
               <p className="hero__brand">SEORO</p>
@@ -154,7 +190,10 @@ function App() {
           </div>
         </section>
 
-        <EmpathySection imageSrc={images.empathy} />
+        <EmpathySection
+          videoSrc={images.empathy.video}
+          posterSrc={images.empathy.poster}
+        />
 
         <section className="section tone" aria-labelledby="reframe-title">
           <div className="section__inner split">
@@ -173,11 +212,11 @@ function App() {
               </p>
             </Reveal>
             <Reveal delay={0.08}>
-              <img
+              <LoopVideo
                 className="editorial"
-                src={images.reframe}
+                src={images.reframe.video}
+                poster={images.reframe.poster}
                 alt="테이블 위에서 손을 맞잡은 두 사람"
-                loading="lazy"
               />
             </Reveal>
           </div>
@@ -203,11 +242,11 @@ function App() {
               </p>
             </Reveal>
             <Reveal delay={0.1}>
-              <img
+              <LoopVideo
                 className="editorial"
-                src={images.difference}
+                src={images.difference.video}
+                poster={images.difference.poster}
                 alt="두 사람이 함께 문서를 들고 있는 손"
-                loading="lazy"
               />
             </Reveal>
           </div>
