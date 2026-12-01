@@ -1129,6 +1129,36 @@
   font-size: 0.95rem;
 }
 
+.desktop-notice__qr {
+  margin-top: 1.2rem;
+  display: grid;
+  justify-items: center;
+  gap: 0.55rem;
+}
+
+.desktop-notice__qr img {
+  width: 10.5rem;
+  height: 10.5rem;
+  border: 1px solid var(--line);
+  border-radius: 0.65rem;
+  background: #fff;
+  padding: 0.45rem;
+}
+
+.desktop-notice__qr-skel {
+  width: 10.5rem;
+  height: 10.5rem;
+  border-radius: 0.65rem;
+  background: #eef1f6;
+}
+
+.desktop-notice__qr-caption {
+  margin: 0;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
 .desktop-notice__cta {
   margin-top: 1.35rem;
   width: 100%;

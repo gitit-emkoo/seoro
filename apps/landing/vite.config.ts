@@ -20,11 +20,12 @@ export default defineConfig(({ mode }) => {
     ],
     appType: 'spa',
     server: {
-      port: 3000,
+      // Keep clear of apps/web (Next on 3000) when `npm run dev` starts all workspaces.
+      port: 5173,
       strictPort: true,
     },
     preview: {
-      port: 3000,
+      port: 5173,
       strictPort: true,
     },
   }
