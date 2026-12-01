@@ -9,6 +9,7 @@
     "postinstall": "node ./scripts/postinstall-shared.mjs",
     "dev": "npm run build -w @seoro/shared && npm run dev --workspaces --if-present",
     "dev:web": "npm run build -w @seoro/shared && npm run dev -w @seoro/web",
+    "dev:landing": "npm run dev -w @seoro/landing",
     "dev:api": "npm run build -w @seoro/shared && npm run start:dev -w @seoro/api",
     "build": "npm run build -w @seoro/shared && npm run build -w @seoro/api && npm run build -w @seoro/web",
     "build:web": "npm run build -w @seoro/shared && npm run build -w @seoro/web",
