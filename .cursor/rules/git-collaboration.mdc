@@ -1,5 +1,5 @@
 ---
-description: SEORO git 협업·푸시 규칙 (브랜치, 공유, main 머지)
+description: SEORO git 협업·푸시 규칙 (영역별 브랜치, 공유, main 머지)
 alwaysApply: true
 ---
 
@@ -8,8 +8,36 @@ alwaysApply: true
 ## 브랜치
 
 - `main` — 공유 기준선. 직접 커밋·푸시하지 않는다.
-- 작업은 `feature/<주제>` (예: `feature/emotion-diary`, `feature/landing`).
-- 새 작업은 최신 `main`(또는 팀이 합의한 공유 브랜치)에서 분기한다.
+- 작업은 `feature/<주제>`. **주제는 아래 영역 표를 따른다.**
+- 새 작업은 최신 `main`에서 분기한다.
+
+## 영역별 브랜치 (필수)
+
+한 브랜치는 **한 영역 위주**. 랜딩 작업 중에 API/Fly 파일을 같이 올리지 않는다.
+
+| 영역 | 브랜치 | 주요 경로 |
+|------|--------|-----------|
+| 랜딩 | `feature/landing` | `apps/landing` |
+| 웹앱 | `feature/web` | `apps/web` |
+| API·DB·배포 | `feature/api` | `apps/api`, `fly.toml`, `apps/api/Dockerfile`, `.dockerignore`, `render.yaml`, `docker-compose*` |
+| 공유 패키지 | 영향 받는 피처에 포함, 또는 `feature/shared` | `packages/shared` |
+| 문서·협업 규칙만 | `feature/docs` | `docs/`, `AGENTS.md`, `.cursor/rules/` |
+
+교차 변경이 필요하면:
+
+1. 영역을 나눠 **브랜치·커밋·PR을 분리**하거나
+2. 의존 순서로 작은 PR을 잇는다 (예: `feature/api` 머지 후 `feature/web`에서 API URL 반영).
+
+작업 시작 전 체크:
+
+```bash
+git fetch origin
+git checkout main
+git pull
+git checkout -b feature/<영역>   # 이미 있으면 checkout 후 main 머지로 동기화
+```
+
+현재 브랜치가 수정 중인 경로와 안 맞으면 **올바른 브랜치로 옮긴 뒤** 진행한다.
 
 ## 일상 (커밋·공유)
 
@@ -24,7 +52,7 @@ git push -u origin HEAD
 ## 협업자 동기화
 
 - 상대 피처를 가져올 때: `git fetch` 후 해당 브랜치를 checkout/pull, 또는 **자기 피처로 merge**.
-- `main`을 우회해 피처끼리 맞추는 것은 허용 (예: landing → emotion-diary).
+- `main`을 우회해 피처끼리 맞추는 것은 허용 (예: api → web).
 - `main`에 force push, `--no-verify`, 이력 재작성은 금지 (사용자 명시 시에만).
 
 ## main에 합치기
@@ -35,4 +63,5 @@ git push -u origin HEAD
 ## AI 에이전트
 
 - 커밋/푸시/PR은 사용자 지시 후에만.
+- 파일 수정 전 **영역 ↔ 브랜치**가 맞는지 확인하고, 틀리면 브랜치를 먼저 맞춘다.
 - 이 규칙은 [AGENTS.md](AGENTS.md)와 동일 정책이다.

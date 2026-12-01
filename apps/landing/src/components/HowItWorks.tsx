@@ -6,41 +6,36 @@ const steps = [
     label: 'STEP 01',
     title: '둘만의 공간 만들기',
     body: '먼저 시작한 사람이 초대 QR 또는 번호를 만듭니다.',
-    image:
-      'https://images.unsplash.com/photo-1516589178581-6cd7833ae3b2?auto=format&fit=crop&w=1400&q=80',
-    alt: '나란히 앉아 손을 맞잡은 두 사람',
+    image: '/images/how-01-anim.svg',
+    alt: '둘만의 공간과 초대 QR을 만드는 화면 일러스트',
   },
   {
     label: 'STEP 02',
     title: '상대방과 연결하기',
     body: '상대방이 초대에 참여하면 두 사람만의 공간이 완성됩니다.',
-    image:
-      'https://images.unsplash.com/photo-1522673607200-164a1e43b5a2?auto=format&fit=crop&w=1400&q=80',
-    alt: '서로를 바라보며 대화하는 커플',
+    image: '/images/how-02-anim.svg',
+    alt: '상대방과 연결되어 공간이 완성되는 화면 일러스트',
   },
   {
     label: 'STEP 03',
     title: '확인 항목 선택하기',
     body: '각자 원하는 항목을 선택하고 함께 확인할 범위를 합의합니다.',
-    image:
-      'https://images.unsplash.com/photo-1491438590914-bc09fcaaf77a?auto=format&fit=crop&w=1400&q=80',
-    alt: '카페에서 진지하게 이야기하는 사람들',
+    image: '/images/how-03-anim.svg',
+    alt: '확인 항목을 함께 선택하는 화면 일러스트',
   },
   {
     label: 'STEP 04',
     title: '각자의 자료 제출하기',
     body: '각자 자신의 자료를 제출하고 확인 결과를 살펴봅니다.',
-    image:
-      'https://images.unsplash.com/photo-1486312338219-ce68d2c6f44d?auto=format&fit=crop&w=1400&q=80',
-    alt: '조용히 문서를 확인하는 손',
+    image: '/images/how-04-anim.svg',
+    alt: '자료를 제출하고 결과를 확인하는 화면 일러스트',
   },
   {
     label: 'STEP 05',
     title: '서로 동의하고 결과 확인하기',
     body: '양쪽 모두 공개에 동의하면 서로의 결과를 함께 확인합니다.',
-    image:
-      'https://images.unsplash.com/photo-1511988617509-a57c8a288659?auto=format&fit=crop&w=1400&q=80',
-    alt: '함께 웃으며 마주 보는 두 사람',
+    image: '/images/how-05-anim.svg',
+    alt: '서로 동의 후 결과를 확인하는 화면 일러스트',
   },
 ]
 

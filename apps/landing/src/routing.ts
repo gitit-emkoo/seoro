@@ -1,6 +1,6 @@
 import { HOME_SEO, ROUTE_SEO } from './seo/pages'
 
-export type Route = 'home' | 'terms' | 'privacy' | 'contact'
+export type Route = 'home' | 'terms' | 'privacy' | 'contact' | 'notfound'
 
 const HASH_TO_PATH: Record<string, string> = {
   contact: '/contact',
@@ -11,15 +11,17 @@ const HASH_TO_PATH: Record<string, string> = {
 
 export function routeFromLocation(): Route {
   const path = window.location.pathname.replace(/\/$/, '') || '/'
+  if (path === '/') {
+    const hash = window.location.hash.replace(/^#/, '')
+    if (hash === 'contact' || hash === 'support') return 'contact'
+    if (hash === 'terms') return 'terms'
+    if (hash === 'privacy') return 'privacy'
+    return 'home'
+  }
   if (path === '/contact' || path === '/support') return 'contact'
   if (path === '/terms') return 'terms'
   if (path === '/privacy') return 'privacy'
-
-  const hash = window.location.hash.replace(/^#/, '')
-  if (hash === 'contact' || hash === 'support') return 'contact'
-  if (hash === 'terms') return 'terms'
-  if (hash === 'privacy') return 'privacy'
-  return 'home'
+  return 'notfound'
 }
 
 /** Old `#contact` style links → path URLs so crawlers get route OG HTML. */
@@ -32,6 +34,15 @@ export function migrateHashRoute() {
 }
 
 export function applyDocumentSeo(route: Route) {
+  if (route === 'notfound') {
+    document.title = '페이지를 찾을 수 없습니다 | SEORO'
+    const description = document.querySelector('meta[name="description"]')
+    if (description) {
+      description.setAttribute('content', '요청하신 페이지를 찾을 수 없습니다.')
+    }
+    return
+  }
+
   const seo =
     route === 'contact'
       ? ROUTE_SEO.contact
