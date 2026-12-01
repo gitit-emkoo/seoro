@@ -12,6 +12,7 @@
     "dev:api": "npm run build -w @seoro/shared && npm run start:dev -w @seoro/api",
     "build": "npm run build -w @seoro/shared && npm run build -w @seoro/api && npm run build -w @seoro/web",
     "build:web": "npm run build -w @seoro/shared && npm run build -w @seoro/web",
+    "build:landing": "npm run build -w @seoro/landing",
     "build:api": "npm run build -w @seoro/shared && npm run build -w @seoro/api",
     "lint": "npm run lint --workspaces --if-present",
     "db:generate": "npm run prisma:generate -w @seoro/api",
