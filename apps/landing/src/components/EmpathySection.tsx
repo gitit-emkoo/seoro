@@ -1,4 +1,5 @@
 import { motion, useReducedMotion } from 'framer-motion'
+import { LoopVideo } from './LoopVideo'
 import { Reveal } from './Reveal'
 
 const items = [
@@ -10,7 +11,13 @@ const items = [
 
 const ease = [0.22, 1, 0.36, 1] as const
 
-export function EmpathySection({ imageSrc }: { imageSrc: string }) {
+export function EmpathySection({
+  videoSrc,
+  posterSrc,
+}: {
+  videoSrc: string
+  posterSrc: string
+}) {
   const reduce = useReducedMotion()
 
   return (
@@ -24,7 +31,7 @@ export function EmpathySection({ imageSrc }: { imageSrc: string }) {
           <p className="lead">
             평생 함께 가야 할 미래! 사랑도 중요하지만
             <br />
-            함께 살아가기 위해 꼭 필요한 현실도 중요합니다.
+            함께 살아가기 위해 꼭 필요한 사실도 중요합니다.
           </p>
         </Reveal>
 
@@ -71,11 +78,11 @@ export function EmpathySection({ imageSrc }: { imageSrc: string }) {
           viewport={{ once: true, amount: 0.3 }}
           transition={{ duration: 0.9, delay: reduce ? 0 : 0.45, ease }}
         >
-          <img
+          <LoopVideo
             className="editorial empathy-image"
-            src={imageSrc}
+            src={videoSrc}
+            poster={posterSrc}
             alt="소파에 앉아 서로를 바라보며 웃는 커플"
-            loading="lazy"
           />
         </motion.div>
       </div>
