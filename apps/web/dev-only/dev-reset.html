@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <title>로컬 초기화</title>
+  </head>
+  <body>
+    <script>
+      try {
+        localStorage.clear();
+        sessionStorage.clear();
+      } catch (e) {}
+      location.replace('/');
+    </script>
+  </body>
+</html>

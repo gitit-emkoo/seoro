@@ -25,6 +25,22 @@ export type SubmissionStatus =
   | 'VERIFIED'
   | 'UNVERIFIABLE';
 
+export type AcquisitionMethod = 'MANUAL_UPLOAD' | 'API_IMPORT';
+
+export type AcquisitionStatus =
+  | 'NOT_STARTED'
+  | 'IN_PROGRESS'
+  | 'SUBMITTED'
+  | 'FAILED';
+
+/** 문서 검증 상태 — 확보 SUBMITTED 와 별개 */
+export type DocumentReviewStatus =
+  | 'PENDING'
+  | 'DOCUMENT_TYPE_PASSED'
+  | 'AI_REVIEW_PASSED'
+  | 'NEEDS_REVIEW'
+  | 'REJECTED';
+
 export type DisclosureStatus = 'PENDING' | 'CONSENTED' | 'REVOKED';
 
 export type VerificationAvailability = 'AVAILABLE' | 'LIMITED' | 'UNAVAILABLE';
@@ -53,6 +69,7 @@ export const API_PATHS = {
   ordersCreate: '/api/orders',
   paymentsMockPay: '/api/payments/mock-pay',
   submissionsMe: '/api/submissions/me',
+  submissionsMeItem: '/api/submissions/me/item',
   submissionsUpload: '/api/submissions/upload',
   reportsMe: '/api/reports/me',
   reportsMutual: '/api/reports/mutual',
@@ -72,3 +89,19 @@ export const SUBMISSION_STATUS_LABEL: Record<SubmissionStatus, string> = {
   VERIFIED: '확인 완료',
   UNVERIFIABLE: '확인 불가',
 };
+
+export const ACQUISITION_STATUS_LABEL: Record<AcquisitionStatus, string> = {
+  NOT_STARTED: '미시작',
+  IN_PROGRESS: '확보 중',
+  SUBMITTED: '제출 완료',
+  FAILED: '확보 실패',
+};
+
+export const DOCUMENT_REVIEW_STATUS_LABEL: Record<DocumentReviewStatus, string> =
+  {
+    PENDING: '검사 대기',
+    DOCUMENT_TYPE_PASSED: '문서 유형 확인',
+    AI_REVIEW_PASSED: '검증 기준 통과',
+    NEEDS_REVIEW: '추가 확인 필요',
+    REJECTED: '제출 거부',
+  };

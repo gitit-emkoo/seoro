@@ -88,11 +88,21 @@ export default function OnboardingCardsPage() {
     touchX.current = null;
   }
 
-  if (loading) return <LoadingBlock message="필요성 안내를 준비하는 중…" />;
+  function skipToSurvey() {
+    saveOnboarding({ cardsDone: true });
+    router.push('/onboarding/survey');
+  }
+
+  function startSurvey() {
+    saveOnboarding({ cardsDone: true });
+    router.push('/onboarding/survey');
+  }
+
+  if (loading) return <LoadingBlock message="시작 안내를 준비하는 중…" />;
 
   if (!cards.length) {
     return (
-      <main className="shell stack">
+      <main className="shell ob-page">
         <p className="error">{error || '표시할 콘텐츠가 없습니다.'}</p>
         <Link className="btn btn-primary" href="/onboarding/survey">
           설문으로 이동
@@ -103,122 +113,96 @@ export default function OnboardingCardsPage() {
 
   const card = cards[index];
   const isLast = index >= cards.length - 1;
+  const isStat = index === 2;
   const visualVariant = Math.min(index, 3) as 0 | 1 | 2 | 3;
   const titleLines = splitParagraphs(card.title);
   const bodyLines = splitParagraphs(card.body);
 
   return (
-    <main className="shell stack-lg ob-page">
-      <div className="topbar">
-        <BrandMark />
-      </div>
-
-      <div className="ob-progress" aria-label={`진행 ${index + 1} / ${cards.length}`}>
-        {cards.map((c, i) => (
-          <button
-            key={c.id}
-            type="button"
-            className={i === index ? 'ob-dot ob-dot-on' : 'ob-dot'}
-            aria-label={`${i + 1}번째 카드`}
-            aria-current={i === index ? 'step' : undefined}
-            onClick={() => go(i)}
-          />
-        ))}
-        <span className="ob-progress-label">
-          {index + 1}/{cards.length}
-        </span>
-      </div>
+    <main className="shell ob-page">
+      <header className="ob-top">
+        <BrandMark wordmark />
+        {!isLast ? (
+          <button className="ob-skip" type="button" onClick={skipToSurvey}>
+            건너뛰기
+          </button>
+        ) : (
+          <span className="ob-top__spacer" />
+        )}
+      </header>
 
       <section
-        className="ob-card"
-        style={{ transform: `translateX(${dragX * 0.35}px)` }}
+        className="ob-stage"
+        style={{ transform: `translateX(${dragX * 0.28}px)` }}
         onTouchStart={onTouchStart}
         onTouchMove={onTouchMove}
         onTouchEnd={onTouchEnd}
         onTouchCancel={onTouchEnd}
       >
-        <OnboardingVisual variant={visualVariant} />
+        <div className="ob-copy">
+          {card.question && !isStat ? (
+            <p className="ob-eyebrow">{card.question}</p>
+          ) : null}
 
-        {card.question ? <p className="ob-eyebrow">{card.question}</p> : null}
+          <h1 className={`ob-title${isStat ? ' ob-title--stat' : ''}`}>
+            {titleLines.map((line) => (
+              <span key={line}>
+                {line}
+                <br />
+              </span>
+            ))}
+          </h1>
 
-        <h1 className="ob-title">
-          {titleLines.map((line) => (
-            <span key={line}>
-              {line}
-              <br />
-            </span>
-          ))}
-        </h1>
+          <div className="ob-body">
+            {bodyLines.slice(0, isStat ? 2 : 3).map((line) => (
+              <p key={line}>{line}</p>
+            ))}
+          </div>
 
-        <div className="ob-body">
-          {bodyLines.map((line) => (
-            <p key={line}>{line}</p>
+          {card.sourceName && isStat ? (
+            <p className="ob-source">
+              출처: {card.sourceName}
+              {card.surveyYear ? ` · ${card.surveyYear}` : ''}
+            </p>
+          ) : null}
+        </div>
+
+        <div className="ob-art-slot">
+          <OnboardingVisual variant={visualVariant} />
+        </div>
+      </section>
+
+      <footer
+        className={`ob-footer${isLast ? ' ob-footer--last' : ' ob-footer--row'}`}
+      >
+        <div className="ob-progress" aria-label={`진행 ${index + 1} / ${cards.length}`}>
+          {cards.map((c, i) => (
+            <button
+              key={c.id}
+              type="button"
+              className={i === index ? 'ob-dot ob-dot-on' : 'ob-dot'}
+              aria-label={`${i + 1}번째 카드`}
+              aria-current={i === index ? 'step' : undefined}
+              onClick={() => go(i)}
+            />
           ))}
         </div>
 
-        {card.statisticText ? (
-          <div className="ob-stat-chip">
-            <strong>{card.statisticText}</strong>
-          </div>
-        ) : null}
-
-        {card.sourceName ? (
-          <p className="ob-source">
-            출처: {card.sourceName}
-            {card.surveyYear ? ` · ${card.surveyYear}` : ''}
-            {card.sourceUrl ? (
-              <>
-                {' '}
-                ·{' '}
-                <a href={card.sourceUrl} target="_blank" rel="noreferrer">
-                  바로가기
-                </a>
-              </>
-            ) : null}
-          </p>
-        ) : null}
-
-        {isLast ? (
-          <div className="ob-brand-close">
-            <strong>SEORO</strong>
-            <span>서로를 알고, 함께 나아가다.</span>
-          </div>
-        ) : null}
-      </section>
-
-      <div className="stack">
         {!isLast ? (
-          <>
-            <button className="btn btn-primary" type="button" onClick={() => go(index + 1)}>
-              다음
-            </button>
-            {index > 0 ? (
-              <button className="btn btn-ghost" type="button" onClick={() => go(index - 1)}>
-                이전
-              </button>
-            ) : null}
-          </>
+          <button
+            className="ob-next-round"
+            type="button"
+            onClick={() => go(index + 1)}
+            aria-label="다음"
+          >
+            ›
+          </button>
         ) : (
-          <section className="ob-cta stack">
-            <div>
-              <strong className="ob-cta-title">우리의 이야기를 시작해 볼까요?</strong>
-            </div>
-            <button
-              className="btn btn-primary"
-              type="button"
-              onClick={() => {
-                saveOnboarding({ cardsDone: true });
-                router.push('/onboarding/survey');
-              }}
-            >
-              시작하기
-            </button>
-            <button className="btn btn-ghost" type="button" onClick={() => go(index - 1)}>
-              이전
-            </button>
-          </section>
+          <button className="btn btn-primary ob-cta-btn" type="button" onClick={startSurvey}>
+            다음
+          </button>
         )}
-      </div>
+      </footer>
     </main>
   );
 }

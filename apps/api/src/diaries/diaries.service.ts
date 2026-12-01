@@ -180,11 +180,14 @@ export class DiariesService {
   }
 
   async update(userId: string, id: string, dto: UpdateDiaryDto) {
-    await this.coupleAccess.requireActiveMembership(userId);
+    const membership = await this.coupleAccess.requireActiveMembership(userId);
     const existing = await this.prisma.emotionDiary.findUnique({ where: { id } });
     if (!existing) throw new NotFoundException('일기를 찾을 수 없습니다.');
     if (existing.userId !== userId) {
       throw new ForbiddenException('본인 일기만 수정할 수 있습니다.');
+    }
+    if (existing.coupleRoomId !== membership.coupleRoomId) {
+      throw new ForbiddenException('현재 연결된 공간의 일기만 수정할 수 있습니다.');
     }
 
     const row = await this.prisma.emotionDiary.update({
@@ -199,11 +202,14 @@ export class DiariesService {
   }
 
   async remove(userId: string, id: string) {
-    await this.coupleAccess.requireActiveMembership(userId);
+    const membership = await this.coupleAccess.requireActiveMembership(userId);
     const existing = await this.prisma.emotionDiary.findUnique({ where: { id } });
     if (!existing) throw new NotFoundException('일기를 찾을 수 없습니다.');
     if (existing.userId !== userId) {
       throw new ForbiddenException('본인 일기만 삭제할 수 있습니다.');
+    }
+    if (existing.coupleRoomId !== membership.coupleRoomId) {
+      throw new ForbiddenException('현재 연결된 공간의 일기만 삭제할 수 있습니다.');
     }
     await this.prisma.emotionDiary.delete({ where: { id } });
     return { ok: true };

@@ -75,43 +75,50 @@ export default function OnboardingSurveyPage() {
 
   if (step === 'done') {
     return (
-      <main className="shell stack-lg ob-page">
-        <div className="topbar">
-          <BrandMark />
-          <span style={{ width: 42 }} />
-        </div>
+      <main className="shell ob-page">
+        <header className="ob-top">
+          <BrandMark wordmark />
+          <span className="ob-top__spacer" />
+        </header>
 
-        <section className="ob-survey-done stack">
-          <p className="ob-eyebrow">준비 완료</p>
+        <section className="ob-survey-done">
+          <div className="ob-success-mark" aria-hidden>
+            <span>✓</span>
+            <i />
+            <i />
+            <i />
+            <i />
+          </div>
           <h1 className="ob-title">
             서로를 알아가는 일,
             <br />
-            이제 조금 더 자연스럽게 시작해 보세요.
+            이제 자연스럽게 시작해 보세요.
           </h1>
           <div className="ob-body">
-            <p>중요한 것은 한 사람이 다른 사람을 확인하는 것이 아닙니다.</p>
-            <p>두 사람이 같은 마음으로, 서로에 대해 알아가는 것입니다.</p>
-            <p>SEORO에서 두 사람만의 공간을 만들어 보세요.</p>
+            <p>한 사람이 확인하는 구조가 아니라,</p>
+            <p>두 사람이 같은 기준으로 함께 알아가는 것입니다.</p>
           </div>
         </section>
 
-        <button
-          className="btn btn-primary"
-          type="button"
-          onClick={() => continueAuth('register')}
-        >
-          SEORO 시작하기
-        </button>
-        <button
-          className="btn btn-secondary"
-          type="button"
-          onClick={() => continueAuth('login')}
-        >
-          이미 계정이 있어요
-        </button>
-        <button className="btn btn-ghost" type="button" onClick={goPrev}>
-          이전 질문으로
-        </button>
+        <footer className="ob-footer">
+          <button
+            className="btn btn-primary ob-cta-btn"
+            type="button"
+            onClick={() => continueAuth('register')}
+          >
+            SEORO 시작하기
+          </button>
+          <button
+            className="btn btn-secondary"
+            type="button"
+            onClick={() => continueAuth('login')}
+          >
+            이미 계정이 있어요
+          </button>
+          <button className="btn btn-ghost" type="button" onClick={goPrev}>
+            이전
+          </button>
+        </footer>
       </main>
     );
   }
@@ -119,25 +126,21 @@ export default function OnboardingSurveyPage() {
   if (!question) return null;
 
   return (
-    <main className="shell stack-lg ob-page">
-      <div className="topbar">
-        <BrandMark />
-        <Link className="btn-chip btn" href="/onboarding">
+    <main className="shell ob-page">
+      <header className="ob-top">
+        <BrandMark wordmark />
+        <Link className="ob-skip" href="/onboarding">
           카드로
         </Link>
-      </div>
+      </header>
 
-      <div className="ob-progress" aria-label="질문 1 / 1">
-        <span className="ob-dot ob-dot-on" aria-hidden />
-        <span className="ob-progress-label">1/1</span>
-      </div>
-
-      <section className="stack ob-survey-q">
+      <section className="ob-survey-q">
+        <p className="ob-eyebrow">간단한 질문</p>
         <h1 className="ob-title ob-survey-title">{question.title}</h1>
-        <p className="muted">{question.hint}</p>
+        <p className="ob-hint">{question.hint}</p>
       </section>
 
-      <section className="stack">
+      <section className="ob-choices">
         {question.options.map((opt) => {
           const on = answers.q3 === opt.code;
           return (
@@ -156,17 +159,19 @@ export default function OnboardingSurveyPage() {
         })}
       </section>
 
-      <button
-        className="btn btn-primary"
-        type="button"
-        disabled={!canContinue}
-        onClick={goNext}
-      >
-        다음
-      </button>
-      <button className="btn btn-ghost" type="button" onClick={goPrev}>
-        이전
-      </button>
+      <footer className="ob-footer">
+        <button
+          className="btn btn-primary ob-cta-btn"
+          type="button"
+          disabled={!canContinue}
+          onClick={goNext}
+        >
+          다음
+        </button>
+        <button className="btn btn-ghost" type="button" onClick={goPrev}>
+          이전
+        </button>
+      </footer>
     </main>
   );
 }

@@ -1,10 +1,15 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
-import { usePathname } from 'next/navigation';
-import { fetchJourneyStatus } from '@/lib/progress';
-import { getToken } from '@/lib/api';
+import { useEffect, useState, type MouseEvent } from 'react';
+import { usePathname, useRouter } from 'next/navigation';
+import {
+  fetchJourneyStatus,
+  flashPromiseLockToast,
+  isPromiseCeremonyUnlocked,
+  type JourneyStatus,
+} from '@/lib/progress';
+import { api, getToken } from '@/lib/api';
 
 const TABS = [
   {
@@ -19,7 +24,7 @@ const TABS = [
   },
   {
     href: '/promises',
-    label: '약속',
+    label: '합의',
     match: (p: string) => p.startsWith('/promises'),
     icon: (
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -57,32 +62,72 @@ const TABS = [
 /** 서로확인 완료(mutualReady) 이후에만 노출 */
 export function BottomNav() {
   const pathname = usePathname();
+  const router = useRouter();
   const [visible, setVisible] = useState(false);
+  const [journey, setJourney] = useState<JourneyStatus | null>(null);
+  const [userId, setUserId] = useState<string | null>(null);
+  const [lockToast, setLockToast] = useState('');
 
   useEffect(() => {
     if (!getToken()) {
       setVisible(false);
       return;
     }
-    void fetchJourneyStatus().then((status) => {
+    void (async () => {
+      const [status, me] = await Promise.all([
+        fetchJourneyStatus(),
+        api<{ id: string }>('/api/auth/me').catch(() => null),
+      ]);
+      setJourney(status);
+      setUserId(me?.id ?? null);
       setVisible(Boolean(status?.mutualReady));
-    });
+    })();
   }, [pathname]);
 
+  useEffect(() => {
+    if (!lockToast) return;
+    const id = window.setTimeout(() => setLockToast(''), 2800);
+    return () => window.clearTimeout(id);
+  }, [lockToast]);
+
   if (!visible) return null;
+
+  const promiseOpen = isPromiseCeremonyUnlocked(
+    journey?.coupleRoomId,
+    userId,
+  );
+
+  function onPromiseNav(e: MouseEvent<HTMLAnchorElement>) {
+    if (promiseOpen) return;
+    e.preventDefault();
+    const msg = '무료 잠금해제 후 이용할 수 있어요.';
+    if (pathname !== '/app') {
+      flashPromiseLockToast();
+      router.push('/app');
+      return;
+    }
+    setLockToast(msg);
+  }
 
   return (
     <>
       <div className="bottom-nav-spacer" aria-hidden />
+      {lockToast ? (
+        <p className="bottom-nav-toast" role="status">
+          {lockToast}
+        </p>
+      ) : null}
       <nav className="bottom-nav" aria-label="주요 메뉴">
         {TABS.map((tab) => {
           const active = tab.match(pathname);
+          const isPromise = tab.href === '/promises';
           return (
             <Link
               key={tab.href}
               href={tab.href}
               className={active ? 'bottom-nav__item is-active' : 'bottom-nav__item'}
               aria-current={active ? 'page' : undefined}
+              onClick={isPromise ? onPromiseNav : undefined}
             >
               {tab.icon}
               <span className="bottom-nav__label">{tab.label}</span>

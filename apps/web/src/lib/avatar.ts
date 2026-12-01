@@ -8,15 +8,24 @@ const apiBase = (process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:4000'
 );
 
 /** 인증된 아바타 이미지를 blob URL로 불러옵니다. */
-export async function loadAvatarObjectUrl(userId: string): Promise<string | null> {
-  const cached = cache.get(userId);
-  if (cached) return cached;
+export async function loadAvatarObjectUrl(
+  userId: string,
+  options?: { bust?: boolean },
+): Promise<string | null> {
+  if (!options?.bust) {
+    const cached = cache.get(userId);
+    if (cached) return cached;
+  } else {
+    invalidateAvatarCache(userId);
+  }
 
   const token = getToken();
   if (!token) return null;
 
-  const res = await fetch(`${apiBase}/api/auth/avatar/${userId}`, {
+  const qs = options?.bust ? `?t=${Date.now()}` : '';
+  const res = await fetch(`${apiBase}/api/auth/avatar/${userId}${qs}`, {
     headers: { Authorization: `Bearer ${token}` },
+    cache: 'no-store',
   });
   if (!res.ok) return null;
 

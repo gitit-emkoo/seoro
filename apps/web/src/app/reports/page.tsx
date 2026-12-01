@@ -3,11 +3,34 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { SUBMISSION_STATUS_LABEL, type SubmissionStatus } from '@seoro/shared';
+import { type SubmissionStatus } from '@seoro/shared';
 import { BackButton, BrandMark } from '@/components/ui';
 import { LoadingBlock } from '@/components/StateBlock';
 import { api, getToken } from '@/lib/api';
 import { fetchJourneyStatus, markMutualResultSeen } from '@/lib/progress';
+
+type ProfileFact = {
+  key: string;
+  label: string;
+  primaryValue: string | null;
+  evidenceNote: string | null;
+};
+
+type ProfileSection = {
+  code: string;
+  title: string;
+  status: SubmissionStatus;
+  facts: ProfileFact[];
+  verifiedAt: string | null;
+};
+
+type VerifiedProfile = {
+  eyebrow: string;
+  badge: string;
+  asOf: string | null;
+  footer: string;
+  sections: ProfileSection[];
+};
 
 type ReportItem = {
   title: string;
@@ -18,12 +41,18 @@ type ReportItem = {
 
 type MyReport = {
   allSubmitted: boolean;
+  canShare?: boolean;
   completeness?: {
     total: number;
     completed: number;
     allSubmitted: boolean;
     pendingTitles: string[];
+    allShareReady?: boolean;
+    sharePendingTitles?: string[];
   };
+  name?: string | null;
+  email?: string;
+  profile: VerifiedProfile;
   items: Array<ReportItem & { submitted: boolean }>;
 };
 
@@ -31,6 +60,8 @@ type Disclosure = {
   mutualReady: boolean;
   submissionCompleteness?: {
     pendingTitles: string[];
+    allShareReady?: boolean;
+    sharePendingTitles?: string[];
   };
   members: Array<{
     userId: string;
@@ -45,6 +76,7 @@ type PersonReport = {
   userId: string;
   name: string | null;
   email: string;
+  profile: VerifiedProfile;
   items: ReportItem[];
 };
 
@@ -54,31 +86,127 @@ type Mutual = {
   me: PersonReport;
 };
 
-function PersonSection({
+function formatAsOf(iso: string | null) {
+  if (!iso) return null;
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return null;
+  return `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}`;
+}
+
+/** 소유자 불일치 안내 괄호만 강조 (검증 통과는 유지) */
+function FactPrimaryValue({ value }: { value: string | null }) {
+  if (!value) return <>{'—'}</>;
+  if (value === '추가 확인 필요') {
+    return <span className="verified-profile__fact-needs">{value}</span>;
+  }
+  const m = value.match(
+    /^(.*?)(\s*\(유저 이름과 다름·확인이 필요해요\))\s*$/,
+  );
+  if (!m) return <>{value}</>;
+  return (
+    <>
+      {m[1]}
+      <span className="verified-profile__fact-warn">{m[2]}</span>
+    </>
+  );
+}
+
+function ProfileCard({
   title,
-  person,
+  profile,
+  collapsible = false,
+  defaultOpen = true,
 }: {
   title: string;
-  person: PersonReport;
+  profile: VerifiedProfile;
+  /** 상호 결과의 내 결과만 — 기본 접힘, 펼쳐 보기 */
+  collapsible?: boolean;
+  defaultOpen?: boolean;
 }) {
-  return (
-    <section className="stack">
-      <div className="section-head">
-        <h2>{title}</h2>
+  const [open, setOpen] = useState(defaultOpen);
+  const asOf = formatAsOf(profile.asOf);
+  const badgeClass =
+    profile.badge === '검증 완료' || profile.badge === '확인 완료'
+      ? ' is-done'
+      : profile.badge === '추가 확인'
+        ? ' is-needs'
+        : '';
+
+  const head = (
+    <header className="verified-profile__head">
+      <p className="verified-profile__eyebrow">{profile.eyebrow}</p>
+      <div className="verified-profile__title-row">
+        <h2 className="verified-profile__title">{title}</h2>
+        <span className={`verified-profile__badge${badgeClass}`}>
+          {profile.badge}
+        </span>
       </div>
-      <p className="muted">{person.name || person.email}</p>
-      {person.items.map((item) => (
-        <div className="card stack" key={`${person.userId}-${item.title}`}>
-          <strong>{item.title}</strong>
-          <div className="meta">
-            <span>상태</span>
-            <span>
-              {SUBMISSION_STATUS_LABEL[item.status as SubmissionStatus] ?? item.status}
-            </span>
+      {asOf ? (
+        <p className="muted verified-profile__asof">자료 기준일 {asOf}</p>
+      ) : null}
+    </header>
+  );
+
+  const body = (
+    <>
+      <div className="verified-profile__body">
+        {profile.sections.map((section) => (
+          <div className="verified-profile__section" key={section.code}>
+            {section.facts.map((fact) => (
+              <div
+                className="verified-profile__fact"
+                key={`${section.code}-${fact.key}`}
+              >
+                <span className="verified-profile__fact-label">{fact.label}</span>
+                <strong className="verified-profile__fact-value">
+                  <FactPrimaryValue value={fact.primaryValue} />
+                </strong>
+                {fact.evidenceNote ? (
+                  <p className="muted verified-profile__fact-note">
+                    {fact.evidenceNote}
+                  </p>
+                ) : null}
+              </div>
+            ))}
           </div>
-          {item.statusNote ? <p className="muted">{item.statusNote}</p> : null}
-        </div>
-      ))}
+        ))}
+      </div>
+      <p className="muted verified-profile__footer">{profile.footer}</p>
+    </>
+  );
+
+  if (!collapsible) {
+    return (
+      <section className="verified-profile">
+        {head}
+        {body}
+      </section>
+    );
+  }
+
+  return (
+    <section
+      className={`verified-profile verified-profile--mine${open ? ' is-open' : ''}`}
+    >
+      <button
+        type="button"
+        className="verified-profile__toggle"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+      >
+        <span className="verified-profile__toggle-main">
+          {head}
+          {!open ? (
+            <p className="muted verified-profile__toggle-hint">
+              내 결과 펼쳐 보기
+            </p>
+          ) : null}
+        </span>
+        <span className="verified-profile__chevron" aria-hidden>
+          {open ? '▾' : '▸'}
+        </span>
+      </button>
+      {open ? body : null}
     </section>
   );
 }
@@ -93,7 +221,8 @@ export default function ReportsPage() {
   const [showSharedModal, setShowSharedModal] = useState(false);
   const [ready, setReady] = useState(false);
 
-  async function load() {
+  async function load(opts?: { allowWaitingRedirect?: boolean }) {
+    const allowWaitingRedirect = opts?.allowWaitingRedirect ?? true;
     const [myReport, disc] = await Promise.all([
       api<MyReport>('/api/reports/me'),
       api<Disclosure>('/api/disclosure/me'),
@@ -107,30 +236,46 @@ export default function ReportsPage() {
     if (!myReport.allSubmitted) {
       setMutual(null);
       setReady(true);
-      return { myReport, disc, consented: false as boolean };
+      return { myReport, disc, consented: false as boolean, mutualReady: false };
     }
 
     if (disc.mutualReady) {
-      const mutualReport = await api<Mutual>('/api/reports/mutual');
-      setMutual(mutualReport);
-      const status = await fetchJourneyStatus();
-      if (status?.coupleRoomId) {
-        markMutualResultSeen(status.coupleRoomId);
+      try {
+        const mutualReport = await api<Mutual>('/api/reports/mutual');
+        setMutual(mutualReport);
+        setError('');
+        const status = await fetchJourneyStatus();
+        const meId = disc.members.find((m) => m.isMe)?.userId;
+        if (status?.coupleRoomId && meId) {
+          markMutualResultSeen(status.coupleRoomId, meId);
+        }
+        setShowSharedModal(false);
+        setReady(true);
+        return { myReport, disc, consented: true, mutualReady: true };
+      } catch (err) {
+        // 양쪽 공개동의는 됐지만 상대 검증 미완 등 → 상호 대신 내 결과는 유지
+        setMutual(null);
+        setError(
+          err instanceof Error
+            ? err.message
+            : '상대 검증이 끝나야 서로 결과를 볼 수 있습니다.',
+        );
+        setShowSharedModal(false);
+        setReady(true);
+        return { myReport, disc, consented: true, mutualReady: false };
       }
-      setReady(true);
-      return { myReport, disc, consented: true };
     }
 
     setMutual(null);
 
-    // 나만 공유한 상태면 결과 페이지에 머물지 않음
-    if (consented && !showSharedModal) {
+    // 나만 공유한 상태: 대기 허브(/home)로. 공유 직후 모달 표시 중엔 리다이렉트하지 않음.
+    if (consented && !showSharedModal && allowWaitingRedirect) {
       router.replace('/home');
-      return { myReport, disc, consented: true };
+      return { myReport, disc, consented: true, mutualReady: false };
     }
 
     setReady(true);
-    return { myReport, disc, consented };
+    return { myReport, disc, consented, mutualReady: false };
   }
 
   useEffect(() => {
@@ -150,7 +295,13 @@ export default function ReportsPage() {
     setError('');
     try {
       await api('/api/disclosure/consent', { method: 'POST' });
-      setShowSharedModal(true);
+      // 공유 직후 상태 재조회 — 상대가 이미 공유했으면 바로 상호 결과
+      const result = await load({ allowWaitingRedirect: false });
+      if (result.mutualReady) {
+        setShowSharedModal(false);
+      } else {
+        setShowSharedModal(true);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : '결과 공유에 실패했습니다.');
     } finally {
@@ -158,14 +309,37 @@ export default function ReportsPage() {
     }
   }
 
+  function leaveReports() {
+    // 상호 결과까지 본 뒤 → 앱 홈. 그 전(내 결과·추가확인 재업로드)은 항목 목록.
+    if (disclosure?.mutualReady) {
+      router.push('/app');
+      return;
+    }
+    router.push('/submissions');
+  }
+
   const allSubmitted = report?.allSubmitted ?? false;
   const pendingTitles =
     report?.completeness?.pendingTitles ??
     disclosure?.submissionCompleteness?.pendingTitles ??
     [];
-  const myConsented =
-    disclosure?.members.find((m) => m.isMe)?.status === 'CONSENTED';
+  const myMember = disclosure?.members.find((m) => m.isMe);
+  const myName =
+    report?.name || myMember?.name || report?.email || myMember?.email || '나';
+  const resultTitle = (name: string | null | undefined, email?: string) =>
+    `${name || email || '나'} 확인 결과`;
+  const myConsented = myMember?.status === 'CONSENTED';
   const mutualReady = Boolean(disclosure?.mutualReady);
+  // 공유만 검증 통과 필수
+  const canShare =
+    report?.canShare ??
+    report?.completeness?.allShareReady ??
+    disclosure?.submissionCompleteness?.allShareReady ??
+    false;
+  const shareBlockedTitles =
+    report?.completeness?.sharePendingTitles ??
+    disclosure?.submissionCompleteness?.sharePendingTitles ??
+    [];
 
   if (!ready && !showSharedModal) {
     return <LoadingBlock />;
@@ -174,58 +348,72 @@ export default function ReportsPage() {
   return (
     <main className="shell stack-lg">
       <div className="topbar">
-        <BackButton href="/home" />
+        <BackButton href={mutualReady ? '/app' : '/submissions'} />
         <BrandMark />
         <span style={{ width: 42 }} />
       </div>
 
       <section className="stack">
         <h1 className="hero-title">확인 결과</h1>
-        <p className="muted">점수로 환산하지 않으며, 미검증은 미검증으로 표시합니다.</p>
+        <p className="muted">
+          점수로 환산하지 않으며, 확인된 사실만 요약으로 보여 줍니다.
+        </p>
       </section>
 
       {!allSubmitted ? (
         <section className="card stack">
-          <strong>합의 항목을 모두 제출해 주세요</strong>
+          <strong>확인이 끝난 뒤 결과를 볼 수 있어요</strong>
           <p className="muted">
-            모든 자료를 첨부한 뒤에 내 결과를 확인하고, 상대방과 공유할 수 있어요.
+            합의 항목을 모두 확인해야 내 결과를 볼 수 있습니다. 공유는 검증
+            통과 후 가능합니다.
             {pendingTitles.length ? ` 남은 항목: ${pendingTitles.join(', ')}` : ''}
           </p>
           <Link className="btn btn-primary" href="/submissions">
-            제출하러 가기
+            제출·검증하러 가기
           </Link>
         </section>
       ) : mutualReady && mutual ? (
         <>
           {mutual.partner ? (
-            <PersonSection title="상대방 결과" person={mutual.partner} />
+            <ProfileCard
+              title={resultTitle(mutual.partner.name, mutual.partner.email)}
+              profile={mutual.partner.profile}
+            />
           ) : null}
-          <PersonSection title="나의 결과" person={mutual.me} />
+          <ProfileCard
+            title={resultTitle(mutual.me.name, mutual.me.email)}
+            profile={mutual.me.profile}
+            collapsible
+            defaultOpen={false}
+          />
           <p className="muted">{mutual.note}</p>
         </>
-      ) : !myConsented || showSharedModal ? (
+      ) : allSubmitted ? (
         <>
-          <section className="stack">
-            <div className="section-head">
-              <h2>나의 결과</h2>
-            </div>
-            {report?.items.map((item, idx) => (
-              <div className="card stack" key={`${item.title}-${idx}`}>
-                <strong>{item.title}</strong>
-                <div className="meta">
-                  <span>상태</span>
-                  <span>{SUBMISSION_STATUS_LABEL[item.status]}</span>
-                </div>
-                {item.statusNote ? <p className="muted">{item.statusNote}</p> : null}
-              </div>
-            ))}
-          </section>
+          {report?.profile ? (
+            <ProfileCard
+              title={resultTitle(myName)}
+              profile={report.profile}
+            />
+          ) : null}
 
           {!myConsented && !showSharedModal ? (
             <section className="card stack">
               <strong>결과 공유</strong>
-              <p className="muted">양쪽이 모두 공유해야 서로의 결과를 볼 수 있어요.</p>
-              <button className="btn btn-primary" disabled={busy} onClick={() => void consent()}>
+              <p className="muted">
+                {!canShare
+                  ? `검증 통과가 남은 항목이 있어 아직 공유할 수 없어요${
+                      shareBlockedTitles.length
+                        ? `: ${shareBlockedTitles.join(', ')}`
+                        : ''
+                    }.`
+                  : '양쪽이 모두 공유해야 서로의 결과를 볼 수 있어요.'}
+              </p>
+              <button
+                className="btn btn-primary"
+                disabled={busy || !canShare}
+                onClick={() => void consent()}
+              >
                 {busy ? '처리 중…' : '결과 공유'}
               </button>
             </section>
@@ -234,15 +422,14 @@ export default function ReportsPage() {
       ) : null}
 
       {error ? <p className="error">{error}</p> : null}
-      {!showSharedModal ? (
-        <Link className="btn btn-ghost" href="/home">
-          서로확인 메인으로
-        </Link>
-      ) : null}
       {mutualReady ? (
-        <Link className="btn btn-secondary" href="/app">
+        <button className="btn btn-primary" type="button" onClick={leaveReports}>
           앱 홈으로
-        </Link>
+        </button>
+      ) : !showSharedModal ? (
+        <button className="btn btn-ghost" type="button" onClick={leaveReports}>
+          항목으로
+        </button>
       ) : null}
 
       {showSharedModal ? (
@@ -253,7 +440,7 @@ export default function ReportsPage() {
             <button
               className="btn btn-primary"
               type="button"
-              onClick={() => router.push('/home')}
+              onClick={leaveReports}
             >
               확인
             </button>

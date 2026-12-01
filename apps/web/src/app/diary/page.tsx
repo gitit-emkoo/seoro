@@ -105,7 +105,7 @@ export default function DiaryWritePage() {
   return (
     <main className="shell stack-lg">
       <div className="topbar">
-        <BackButton href="/home" />
+        <BackButton href="/app" />
         <BrandMark />
         <Link className="btn-chip btn" href="/diary/calendar">
           캘린더

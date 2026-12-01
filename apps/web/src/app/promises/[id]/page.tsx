@@ -8,6 +8,11 @@ import { SignaturePad } from '@/components/SignaturePad';
 import { LoadingBlock } from '@/components/StateBlock';
 import { api, getToken } from '@/lib/api';
 import {
+  fetchJourneyStatus,
+  flashPromiseLockToast,
+  isPromiseCeremonyUnlocked,
+} from '@/lib/progress';
+import {
   PROMISE_CATEGORY_LABEL,
   promiseStatusLabelForMe,
   type CouplePromise,
@@ -58,7 +63,24 @@ export default function PromiseDetailPage() {
       router.replace('/login');
       return;
     }
-    void load().catch((err) => setError(err instanceof Error ? err.message : '불러오기 실패'));
+    void (async () => {
+      try {
+        const status = await fetchJourneyStatus();
+        if (!status?.promiseUnlocked) {
+          router.replace(status?.path || '/home');
+          return;
+        }
+        const me = await api<AuthUser>('/api/auth/me');
+        if (!isPromiseCeremonyUnlocked(status.coupleRoomId, me.id)) {
+          flashPromiseLockToast();
+          router.replace('/app');
+          return;
+        }
+        await load();
+      } catch (err) {
+        setError(err instanceof Error ? err.message : '불러오기 실패');
+      }
+    })();
   }, [router, id]);
 
   function goToListSoon(message: string) {
@@ -124,7 +146,7 @@ export default function PromiseDetailPage() {
           </svg>
         </div>
         <strong className="promise-done__title">{doneMessage}</strong>
-        <p className="muted">잠시 후 약속 목록으로 이동합니다.</p>
+        <p className="muted">잠시 후 합의 목록으로 이동합니다.</p>
         <Link className="btn btn-primary" href="/promises">
           지금 목록으로
         </Link>

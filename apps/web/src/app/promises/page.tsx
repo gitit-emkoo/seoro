@@ -7,7 +7,11 @@ import { AvatarPair, BrandMark } from '@/components/ui';
 import { BottomNav } from '@/components/BottomNav';
 import { LoadingBlock } from '@/components/StateBlock';
 import { api, getToken } from '@/lib/api';
-import { fetchJourneyStatus } from '@/lib/progress';
+import {
+  fetchJourneyStatus,
+  flashPromiseLockToast,
+  isPromiseCeremonyUnlocked,
+} from '@/lib/progress';
 import {
   isPromiseCompleted,
   isPromisePending,
@@ -25,7 +29,8 @@ export default function PromisesHomePage() {
   const [room, setRoom] = useState<CoupleRoom | null>(null);
   const [rows, setRows] = useState<CouplePromise[]>([]);
   const [error, setError] = useState('');
-  const [completedOpen, setCompletedOpen] = useState(true);
+  const [completedExpanded, setCompletedExpanded] = useState(false);
+  const COMPLETED_PREVIEW = 3;
 
   const refreshList = useCallback(async () => {
     const list = await api<CouplePromise[]>('/api/promises');
@@ -44,8 +49,15 @@ export default function PromisesHomePage() {
           router.replace(status?.path || '/home');
           return;
         }
-        const [me, myRoom, list] = await Promise.all([
-          api<AuthUser>('/api/auth/me'),
+        const me = await api<AuthUser>('/api/auth/me');
+        if (
+          !isPromiseCeremonyUnlocked(status.coupleRoomId, me.id)
+        ) {
+          flashPromiseLockToast();
+          router.replace('/app');
+          return;
+        }
+        const [myRoom, list] = await Promise.all([
           api<CoupleRoom | null>('/api/couples/me'),
           api<CouplePromise[]>('/api/promises'),
         ]);
@@ -112,7 +124,7 @@ export default function PromisesHomePage() {
 
       <section className="promise-home__intro">
         <div className="promise-home__titles">
-          <h1 className="hero-title">우리의 약속</h1>
+          <h1 className="hero-title">우리의 합의</h1>
           <p className="muted" style={{ margin: 0 }}>
             {meLabel} · {partnerLabel}
           </p>
@@ -143,12 +155,12 @@ export default function PromisesHomePage() {
             <span className="promise-empty__line short" />
             <span className="promise-empty__line" />
           </div>
-          <strong>아직 약속이 없어요</strong>
+          <strong>아직 합의가 없어요</strong>
           <p className="muted" style={{ margin: 0 }}>
             첫 문서를 만들고 양측 서명으로 남겨 보세요.
           </p>
           <Link className="btn btn-primary" href="/promises/new">
-            첫 약속 쓰기
+            첫 합의 작성
           </Link>
         </section>
       ) : (
@@ -158,7 +170,7 @@ export default function PromisesHomePage() {
               className="promise-hero promise-enter"
               href={`/promises/${actionHero.id}`}
             >
-              <span className="promise-hero__eyebrow">지금 서명할 약속</span>
+              <span className="promise-hero__eyebrow">지금 서명할 합의</span>
               <strong className="promise-hero__title">{actionHero.title}</strong>
               <span className="promise-hero__status">
                 {promiseStatusLabelForMe(actionHero, meId)}
@@ -199,7 +211,7 @@ export default function PromisesHomePage() {
             <span className="promise-create-link__plus" aria-hidden>
               +
             </span>
-            <span>새로운 약속 쓰기</span>
+            <span>새로운 합의 작성</span>
           </Link>
 
           {otherPending.length ? (
@@ -246,39 +258,48 @@ export default function PromisesHomePage() {
 
           {completed.length ? (
             <section className="stack">
-              <button
-                type="button"
-                className="completed-toggle"
-                onClick={() => setCompletedOpen((v) => !v)}
-                aria-expanded={completedOpen}
-              >
-                <span>보관함 · 서명 완료 {completed.length}건</span>
-                <span className="muted">{completedOpen ? '접기' : '펼치기'}</span>
-              </button>
-              {completedOpen
-                ? completed.map((row) => (
-                    <Link
-                      className="promise-doc-row promise-enter"
-                      key={row.id}
-                      href={`/promises/${row.id}`}
-                    >
-                      <span className="promise-doc-row__seal" aria-hidden>
-                        ✓
-                      </span>
-                      <div className="promise-list-main">
-                        <div className="promise-list-title">
-                          <strong>{row.title}</strong>
-                        </div>
-                        <p className="muted promise-list-date">
-                          {row.completedAt
-                            ? new Date(row.completedAt).toLocaleDateString('ko-KR')
-                            : new Date(row.createdAt).toLocaleDateString('ko-KR')}
-                          {row.documentCode ? ` · ${row.documentCode}` : ''}
-                        </p>
-                      </div>
-                    </Link>
-                  ))
-                : null}
+              <div className="section-head">
+                <h2>보관함 · 서명 완료 {completed.length}건</h2>
+              </div>
+              {(completedExpanded
+                ? completed
+                : completed.slice(0, COMPLETED_PREVIEW)
+              ).map((row) => (
+                <Link
+                  className="promise-doc-row promise-enter"
+                  key={row.id}
+                  href={`/promises/${row.id}`}
+                >
+                  <span className="promise-doc-row__seal" aria-hidden>
+                    ✓
+                  </span>
+                  <div className="promise-list-main">
+                    <div className="promise-list-title">
+                      <strong>{row.title}</strong>
+                    </div>
+                    <p className="muted promise-list-date">
+                      {row.completedAt
+                        ? new Date(row.completedAt).toLocaleDateString('ko-KR')
+                        : new Date(row.createdAt).toLocaleDateString('ko-KR')}
+                      {row.documentCode ? ` · ${row.documentCode}` : ''}
+                    </p>
+                  </div>
+                </Link>
+              ))}
+              {completed.length > COMPLETED_PREVIEW ? (
+                <button
+                  type="button"
+                  className="completed-toggle"
+                  onClick={() => setCompletedExpanded((v) => !v)}
+                  aria-expanded={completedExpanded}
+                >
+                  <span className="muted">
+                    {completedExpanded
+                      ? '접기'
+                      : `더보기 · ${completed.length - COMPLETED_PREVIEW}건`}
+                  </span>
+                </button>
+              ) : null}
             </section>
           ) : null}
         </>

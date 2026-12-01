@@ -7,7 +7,12 @@ import { BackButton, BrandMark } from '@/components/ui';
 import { SignaturePad } from '@/components/SignaturePad';
 import { LoadingBlock } from '@/components/StateBlock';
 import { api, getToken } from '@/lib/api';
-import { fetchJourneyStatus } from '@/lib/progress';
+import {
+  fetchJourneyStatus,
+  flashPromiseLockToast,
+  isPromiseCeremonyUnlocked,
+} from '@/lib/progress';
+import type { AuthUser } from '@/lib/types';
 import {
   PROMISE_CATEGORY_LABEL,
   type CouplePromise,
@@ -36,6 +41,12 @@ export default function PromiseCreatePage() {
       const status = await fetchJourneyStatus();
       if (!status?.promiseUnlocked) {
         router.replace(status?.path || '/home');
+        return;
+      }
+      const me = await api<AuthUser>('/api/auth/me').catch(() => null);
+      if (!isPromiseCeremonyUnlocked(status.coupleRoomId, me?.id)) {
+        flashPromiseLockToast();
+        router.replace('/app');
         return;
       }
       setReady(true);
@@ -97,7 +108,7 @@ export default function PromiseCreatePage() {
           className="promise-compose__title"
           value={title}
           onChange={(e) => setTitle(e.target.value)}
-          placeholder="약속 제목을 적어 주세요"
+          placeholder="합의 제목을 적어 주세요"
           aria-label="제목"
         />
 
@@ -142,9 +153,9 @@ export default function PromiseCreatePage() {
       </article>
 
       <section className="promise-compose__dock promise-enter">
-        <p className="promise-compose__dock-label">서명하면 상대에게 전달됩니다</p>
+        <p className="promise-compose__dock-label">서명하고 밀어서 상대에게 전송합니다.</p>
         <SignaturePad
-          actionLabel={busy ? '전송 중…' : '밀어 서명·전송'}
+          actionLabel={busy ? '전송 중…' : '밀어서 전송하기'}
           busy={busy}
           onAction={submitWithSignature}
         />

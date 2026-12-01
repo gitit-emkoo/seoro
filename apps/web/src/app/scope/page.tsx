@@ -1,18 +1,23 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { BackButton, BrandMark } from '@/components/ui';
 import { ProgressSteps } from '@/components/ProgressSteps';
 import { api, getToken } from '@/lib/api';
+import { fetchJourneyStatus, goToNextStep } from '@/lib/progress';
+import {
+  LAUNCH_DISCOUNT,
+  formatWon,
+  launchSaleAmount,
+} from '@/lib/launch-pricing';
 
 type Item = {
   id: string;
   code: string;
   title: string;
   description: string;
-  legalAvailabilityStatus: string;
 };
 
 type Plan = {
@@ -77,13 +82,27 @@ export default function ScopePage() {
       router.replace('/login');
       return;
     }
-    void load().catch((err) => setError(err instanceof Error ? err.message : '불러오기 실패'));
+    void (async () => {
+      try {
+        // 이미 선택·결제·공개를 지난 뒤에는 항목선택에 머물지 않음
+        const status = await fetchJourneyStatus();
+        if (
+          status?.mutualReady ||
+          status?.verifyComplete ||
+          (status?.verifyStep &&
+            status.verifyStep !== 'connect' &&
+            status.verifyStep !== 'scope')
+        ) {
+          router.replace(await goToNextStep('/home'));
+          return;
+        }
+        await load();
+      } catch (err) {
+        setError(err instanceof Error ? err.message : '불러오기 실패');
+      }
+    })();
   }, [router]);
 
-  const activePlan = useMemo(
-    () => plans.find((p) => p.code === planCode),
-    [plans, planCode],
-  );
   const isSubmitted = selectionStatus === 'SUBMITTED';
 
   function applyPlan(code: 'BASIC' | 'EXTENDED') {
@@ -161,7 +180,7 @@ export default function ScopePage() {
         <p className="muted">
           {isSubmitted
             ? '이미 선택 완료된 상태입니다. 항목을 바꾼 뒤 다시 저장하거나, 선택을 취소할 수 있어요. 바꾸면 기존 합의는 다시 받아야 합니다.'
-            : '기본형 또는 확장형을 선택할 수 있습니다.'}
+            : '기본 또는 확장형을 선택할 수 있습니다.'}
         </p>
       </section>
 
@@ -193,16 +212,37 @@ export default function ScopePage() {
             style={{ textAlign: 'left', cursor: 'pointer', width: '100%' }}
             aria-pressed={planCode === plan.code}
           >
-            <div className="icon-bubble">{plan.code === 'BASIC' ? '①' : '②'}</div>
+            <div className="icon-bubble">{plan.code === 'BASIC' ? '1' : '2'}</div>
             <div style={{ flex: 1, minWidth: 0 }}>
               <strong>
-                {plan.code === 'BASIC' ? '기본형(핵심항목)' : '확장형(추가항목)'}
+                {plan.code === 'BASIC' ? '기본형(핵심항목)' : '확장형(기본형+추가)'}
               </strong>
-              <p className="muted">+약속디지털인증(평생무료)</p>
-              <p className="muted">
-                1인 {plan.perPersonAmount.toLocaleString()}원 · 총{' '}
-                {plan.totalAmount.toLocaleString()}원
-              </p>
+              <p className="muted">+디지털합의서 (평생무료)</p>
+              {LAUNCH_DISCOUNT.enabled ? (
+                <div className="launch-price">
+                  <span className="launch-price__tag">{LAUNCH_DISCOUNT.label}</span>
+                  <p className="launch-price__row">
+                    <span className="launch-price__list">
+                      1인 {formatWon(plan.perPersonAmount)}
+                    </span>
+                    <span className="launch-price__sale">
+                      1인 {formatWon(launchSaleAmount(plan.perPersonAmount))}
+                    </span>
+                  </p>
+                  <p className="muted launch-price__total">
+                    총 {formatWon(launchSaleAmount(plan.totalAmount))}
+                    <span className="launch-price__list-inline">
+                      {' '}
+                      (정가 {formatWon(plan.totalAmount)})
+                    </span>
+                  </p>
+                </div>
+              ) : (
+                <p className="muted">
+                  1인 {formatWon(plan.perPersonAmount)} · 총{' '}
+                  {formatWon(plan.totalAmount)}
+                </p>
+              )}
             </div>
             {plan.code === 'BASIC' ? (
               <span className="plan-pick-badge" aria-label="2,000명 이상의 커플이 선택">
@@ -225,9 +265,10 @@ export default function ScopePage() {
             <button
               key={item.id}
               type="button"
-              className="list-card"
+              className={`list-card${on ? ' list-card--on' : ''}`}
               onClick={() => toggle(item.id)}
-              style={{ width: '100%', border: 'none', textAlign: 'left' }}
+              style={{ width: '100%', textAlign: 'left' }}
+              aria-pressed={on}
             >
               <div className="icon-bubble">{on ? '✓' : '+'}</div>
               <div className="label">
@@ -235,22 +276,12 @@ export default function ScopePage() {
                 <div className="muted" style={{ fontWeight: 500 }}>
                   {item.description}
                 </div>
-                {item.legalAvailabilityStatus !== 'AVAILABLE' ? (
-                  <div className="muted" style={{ fontSize: '0.8rem' }}>
-                    현재 공식 검증 경로는 제한적/미확보 상태입니다.
-                  </div>
-                ) : null}
               </div>
             </button>
           );
         })}
       </section>
 
-      {activePlan ? (
-        <p className="muted">
-          추천 구성: {activePlan.name}. 항목은 직접 조정할 수 있어요.
-        </p>
-      ) : null}
       {toast ? <p className="muted">{toast}</p> : null}
       {error ? <p className="error">{error}</p> : null}
       <button className="btn btn-primary" onClick={submit} disabled={busy || !selected.length}>

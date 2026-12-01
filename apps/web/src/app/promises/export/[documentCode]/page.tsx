@@ -58,10 +58,10 @@ export default function PromiseExportPage() {
 
   async function onEmail() {
     if (!data) return;
-    const subject = encodeURIComponent(`[SEORO] 약속 기록 — ${data.title}`);
+    const subject = encodeURIComponent(`[SEORO] 합의 기록 — ${data.title}`);
     const body = encodeURIComponent(
       [
-        'SEORO에서 확정된 약속 기록입니다.',
+        'SEORO에서 확정된 합의 기록입니다.',
         '',
         `제목: ${data.title}`,
         `인증번호: ${data.documentCode}`,
@@ -94,7 +94,7 @@ export default function PromiseExportPage() {
 
       <section className="stack no-print">
         <h1 className="hero-title">내보내기</h1>
-        <p className="muted">인증된 약속을 문서로 내보낼 수 있어요</p>
+        <p className="muted">인증된 합의를 문서로 내보낼 수 있어요</p>
       </section>
 
       {error ? <p className="error no-print">{error}</p> : null}

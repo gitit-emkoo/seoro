@@ -40,6 +40,10 @@ apps/api/prisma/*.db-journal
 apps/api/uploads
 uploads
 
+# local OCR models / debug archives (do not push)
+*.traineddata
+apps/api/archive/
+
 # reference clone (not part of seoro source)
 _ref
 

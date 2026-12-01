@@ -1,10 +1,16 @@
 import {
+  BadRequestException,
   ForbiddenException,
   Injectable,
 } from '@nestjs/common';
 import { CoupleAccessService } from '../common/couple-access.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { SubmissionsService } from '../submissions/submissions.service';
+import {
+  buildProfileSections,
+  profileAsOf,
+  profileBadge,
+} from './profile.util';
 
 @Injectable()
 export class ReportsService {
@@ -35,6 +41,52 @@ export class ReportsService {
     return null;
   }
 
+  private personProfile(
+    memberUserId: string,
+    name: string | null,
+    email: string,
+    submissions: Array<{
+      status: string;
+      submittedAt: Date | null;
+      verificationItem: {
+        id: string;
+        code: string;
+        title: string;
+        documentLabel: string | null;
+        requiredDocumentType: string | null;
+      };
+      verification: {
+        resultSummary: string | null;
+        resultPayload: unknown;
+        revisionRequest: string | null;
+        unverifiableReason: string | null;
+        verifiedAt: Date | null;
+      } | null;
+    }>,
+  ) {
+    const rows = submissions;
+    const sections = buildProfileSections(rows);
+    return {
+      userId: memberUserId,
+      name,
+      email,
+      profile: {
+        eyebrow: 'SEORO · VERIFIED PROFILE',
+        badge: profileBadge(sections),
+        asOf: profileAsOf(rows),
+        footer: '이 보고서는 확인된 사실의 요약본이며, 원본 증빙은 공개되지 않습니다.',
+        sections,
+      },
+      items: rows.map((s) => ({
+        verificationItemId: s.verificationItem.id,
+        title: s.verificationItem.title,
+        status: s.status,
+        statusNote: this.statusNote(s),
+        submittedAt: s.submittedAt,
+      })),
+    };
+  }
+
   async myReport(userId: string) {
     const membership = await this.coupleAccess.requireActiveMembership(userId);
     const paid = await this.prisma.order.findFirst({
@@ -50,19 +102,35 @@ export class ReportsService {
     );
 
     const submissions = await this.prisma.submission.findMany({
-      where: { coupleRoomId: membership.coupleRoomId, userId },
+      where: {
+        coupleRoomId: membership.coupleRoomId,
+        userId,
+        verificationItem: { isActive: true },
+      },
       include: {
         verificationItem: true,
         verification: true,
       },
-      orderBy: { createdAt: 'asc' },
+      orderBy: { verificationItem: { sortOrder: 'asc' } },
     });
+
+    const me = membership.coupleRoom.members.find((m) => m.userId === userId);
+    const person = this.personProfile(
+      userId,
+      me?.user.name ?? null,
+      me?.user.email ?? '',
+      submissions,
+    );
 
     return {
       coupleRoomId: membership.coupleRoomId,
       generatedAt: new Date(),
       allSubmitted: completeness.allSubmitted,
+      canShare: completeness.allShareReady,
       completeness,
+      name: person.name,
+      email: person.email,
+      profile: person.profile,
       items: submissions.map((s) => ({
         verificationItemId: s.verificationItemId,
         title: s.verificationItem.title,
@@ -93,34 +161,49 @@ export class ReportsService {
     }
 
     for (const m of members) {
-      await this.submissionsService.assertAllSubmitted(roomId, m.userId);
+      try {
+        await this.submissionsService.assertShareReady(roomId, m.userId);
+      } catch (err) {
+        if (err instanceof BadRequestException) {
+          const who = m.userId === userId ? '나' : m.user.name || '상대';
+          const res = err.getResponse();
+          const base =
+            typeof res === 'string'
+              ? res
+              : typeof res === 'object' &&
+                  res &&
+                  'message' in res &&
+                  typeof (res as { message: unknown }).message === 'string'
+                ? (res as { message: string }).message
+                : '합의된 항목을 모두 제출한 뒤에 진행할 수 있습니다.';
+          throw new BadRequestException(`${who}: ${base}`);
+        }
+        throw err;
+      }
     }
 
     const submissions = await this.prisma.submission.findMany({
-      where: { coupleRoomId: roomId },
+      where: {
+        coupleRoomId: roomId,
+        verificationItem: { isActive: true },
+      },
       include: {
         verificationItem: true,
         user: { select: { id: true, name: true, email: true } },
         verification: true,
       },
-      orderBy: { createdAt: 'asc' },
+      orderBy: { verificationItem: { sortOrder: 'asc' } },
     });
 
     const buildPerson = (memberUserId: string) => {
       const member = members.find((m) => m.userId === memberUserId);
       const rows = submissions.filter((s) => s.userId === memberUserId);
-      return {
-        userId: memberUserId,
-        name: member?.user.name ?? null,
-        email: member?.user.email ?? rows[0]?.user.email ?? '',
-        items: rows.map((s) => ({
-          verificationItemId: s.verificationItemId,
-          title: s.verificationItem.title,
-          status: s.status,
-          statusNote: this.statusNote(s),
-          submittedAt: s.submittedAt,
-        })),
-      };
+      return this.personProfile(
+        memberUserId,
+        member?.user.name ?? null,
+        member?.user.email ?? rows[0]?.user.email ?? '',
+        rows,
+      );
     };
 
     const partner = members.find((m) => m.userId !== userId);

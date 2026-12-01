@@ -142,6 +142,7 @@ export class AdminService {
       >;
       revisionRequest?: string;
       resultSummary?: string;
+      resultPayload?: Record<string, unknown>;
       unverifiableReason?: string;
     },
   ) {
@@ -152,6 +153,11 @@ export class AdminService {
 
     // 관리자 육안 확인만으로 공식 진위 완료처럼 처리하지 않도록
     // VERIFIED여도 officialCheckStatus는 NONE 유지 (기관 API 없음)
+    const payload =
+      dto.resultPayload === undefined
+        ? undefined
+        : (dto.resultPayload as object);
+
     const updated = await this.prisma.submission.update({
       where: { id: submissionId },
       data: {
@@ -164,6 +170,7 @@ export class AdminService {
               adminReviewStatus: dto.status,
               revisionRequest: dto.revisionRequest,
               resultSummary: dto.resultSummary,
+              resultPayload: payload,
               unverifiableReason: dto.unverifiableReason,
               reviewerId: actorId,
               verifiedAt: dto.status === 'VERIFIED' ? new Date() : null,
@@ -172,6 +179,7 @@ export class AdminService {
               adminReviewStatus: dto.status,
               revisionRequest: dto.revisionRequest,
               resultSummary: dto.resultSummary,
+              ...(payload !== undefined ? { resultPayload: payload } : {}),
               unverifiableReason: dto.unverifiableReason,
               reviewerId: actorId,
               verifiedAt: dto.status === 'VERIFIED' ? new Date() : null,

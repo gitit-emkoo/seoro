@@ -27,6 +27,7 @@ export class ScopeService {
       include: {
         items: {
           include: { verificationItem: true },
+          orderBy: { verificationItem: { sortOrder: 'asc' } },
         },
       },
       orderBy: { totalAmount: 'asc' },

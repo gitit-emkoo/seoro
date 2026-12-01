@@ -88,6 +88,29 @@ enum SubmissionStatus {
   UNVERIFIABLE
 }
 
+/** 자료 확보 방식 — 항목별로 전환 가능 (검증 방식과 분리) */
+enum AcquisitionMethod {
+  MANUAL_UPLOAD
+  API_IMPORT
+}
+
+/** 자료 확보 상태 — 검증(VerificationRecord)과 별도 */
+enum AcquisitionStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  SUBMITTED
+  FAILED
+}
+
+/** 문서 AI/규칙 검증 상태 — SUBMITTED(확보)와 혼동 금지 */
+enum DocumentReviewStatus {
+  PENDING
+  DOCUMENT_TYPE_PASSED
+  AI_REVIEW_PASSED
+  NEEDS_REVIEW
+  REJECTED
+}
+
 enum DisclosureStatus {
   PENDING
   CONSENTED
@@ -236,6 +259,28 @@ model VerificationItem {
   requiredDocumentType     String?
   verificationMethod       String?
   legalAvailabilityStatus  VerificationAvailability @default(LIMITED)
+  /** 발급기관 표시명 */
+  issuerName               String?
+  /** 공식 발급 경로 URL */
+  officialIssueUrl         String?
+  /** 사이트 내 발급 메뉴 경로 안내 (예: 일반신용정보 > 신용정보조회서 발급) */
+  officialIssuePath        String?
+  /** 안내용 문서명 (예: 근로소득 원천징수영수증) */
+  documentLabel            String?
+  /** 제출 화면 안내 문구 */
+  submissionGuide          String?
+  /**
+   * 사전 지정 허용 문서 목록 (JSON).
+   * [{ code, label, issuer?, reportMapping? }]
+   * 비어 있으면 documentLabel 단일 문서로 간주.
+   */
+  allowedDocuments         Json?
+  /** 항목당 업로드 가능 파일 수 (예금 등 다중 첨부) */
+  maxUploadFiles           Int                     @default(1)
+  /** 현재 자료 확보 방식 */
+  acquisitionMethod        AcquisitionMethod       @default(MANUAL_UPLOAD)
+  /** 향후 지원 예정 방식 (전환 가능 표시용) */
+  futureAcquisitionMethod  AcquisitionMethod?
   isActive                 Boolean                 @default(true)
   sortOrder                Int                     @default(0)
   createdAt                DateTime                @default(now())
@@ -368,6 +413,11 @@ model Submission {
   verificationItemId String
   verificationItem   VerificationItem @relation(fields: [verificationItemId], references: [id])
   status             SubmissionStatus @default(NOT_SUBMITTED)
+  /** 자료 확보 상태 (검증 status와 분리) */
+  acquisitionStatus  AcquisitionStatus @default(NOT_STARTED)
+  /** 실제로 확보에 사용된 방식 */
+  acquisitionMethod  AcquisitionMethod?
+  acquiredAt         DateTime?
   originalFileName   String?
   storedFileKey      String?
   mimeType           String?
@@ -378,10 +428,26 @@ model Submission {
   updatedAt          DateTime         @updatedAt
 
   verification VerificationRecord?
+  files        SubmissionFile[]
 
   @@unique([coupleRoomId, userId, verificationItemId])
   @@index([userId])
   @@index([coupleRoomId])
+}
+
+/** 제출 파일 (예금 등 다중 첨부 지원). Submission.storedFileKey 는 대표(첫) 파일 요약 */
+model SubmissionFile {
+  id               String     @id @default(cuid())
+  submissionId     String
+  submission       Submission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  originalFileName String
+  storedFileKey    String
+  mimeType         String?
+  fileSize         Int?
+  sortOrder        Int        @default(0)
+  createdAt        DateTime   @default(now())
+
+  @@index([submissionId])
 }
 
 model VerificationRecord {
@@ -392,6 +458,18 @@ model VerificationRecord {
   officialCheckStatus String           @default("NONE")
   adminReviewStatus   String           @default("PENDING")
   resultSummary       String?
+  /** AI/검증 결과 구조화 팩트. UX 요약 프로필용. 원본 파일과 분리. */
+  resultPayload       Json?
+  /** 문서 검증 상태 (확보 SUBMITTED 와 별개) */
+  documentReviewStatus DocumentReviewStatus @default(PENDING)
+  /** 1차에서 식별된 허용 문서 코드 */
+  detectedDocumentType String?
+  /** 사용자/관리자용 판정 사유 */
+  reviewDecisionNote  String?
+  /** 적용된 규칙 버전 */
+  ruleVersion         String?
+  /** 검사 중 임시 파일 키 (정식 승격 전). 통과 시 null */
+  tempFileKey         String?
   revisionRequest     String?
   unverifiableReason  String?
   reviewerId          String?

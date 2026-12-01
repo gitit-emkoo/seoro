@@ -1,5 +1,6 @@
 import { ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
+import helmet from 'helmet';
 import { AppModule } from './app.module';
 
 async function bootstrap() {
@@ -12,6 +13,14 @@ async function bootstrap() {
     throw new Error('운영 환경에서는 안전한 JWT_SECRET 을 설정해야 합니다.');
   }
 
+  app.use(
+    helmet({
+      // API JSON 위주 — CSP는 웹(Next)에서 관리
+      contentSecurityPolicy: false,
+      crossOriginResourcePolicy: { policy: 'cross-origin' },
+    }),
+  );
+
   app.setGlobalPrefix('api');
   app.useGlobalPipes(
     new ValidationPipe({
@@ -20,8 +29,16 @@ async function bootstrap() {
       transform: true,
     }),
   );
+  const defaultOrigins = [
+    'http://localhost:3000',
+    'http://127.0.0.1:3000',
+  ];
+  const envOrigins = (process.env.CORS_ORIGIN || '')
+    .split(',')
+    .map((s) => s.trim().replace(/^["']|["']$/g, ''))
+    .filter(Boolean);
   app.enableCors({
-    origin: process.env.CORS_ORIGIN?.split(',') ?? ['http://localhost:3000'],
+    origin: [...new Set([...defaultOrigins, ...envOrigins])],
     credentials: true,
   });
 

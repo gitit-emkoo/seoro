@@ -172,10 +172,15 @@ export class OnboardingService {
 
     const mySubs = await this.prisma.submission.findMany({
       where: { coupleRoomId: membership.coupleRoomId, userId },
+      include: { verificationItem: { select: { code: true } } },
     });
-    const needSubmit = mySubs.some(
-      (s) => s.status === 'NOT_SUBMITTED' || s.status === 'NEEDS_REVISION',
-    );
+    // 결제 직후 bootstrap 전·실패로 행이 0개면 some()이 false → 결과 단계로 점프하던 구멍 방지
+    const needSubmit =
+      mySubs.length === 0 ||
+      mySubs.some(
+        (s) =>
+          s.status === 'NOT_SUBMITTED' || s.status === 'NEEDS_REVISION',
+      );
     if (needSubmit) {
       return {
         path: '/home',
