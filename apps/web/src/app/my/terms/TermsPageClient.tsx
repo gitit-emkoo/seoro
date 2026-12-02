@@ -1,11 +1,9 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
 import { BackButton, BrandMark } from '@/components/ui';
 import { BottomNav } from '@/components/BottomNav';
-import { LoadingBlock } from '@/components/StateBlock';
-import { ApiError, api, getToken, setToken } from '@/lib/api';
+import { getToken } from '@/lib/api';
 import { TermsBody } from './TermsBody';
 
 export function TermsPageClient({
@@ -15,40 +13,25 @@ export function TermsPageClient({
   markdown: string;
   backHref?: string;
 }) {
-  const router = useRouter();
-  const [ready, setReady] = useState(false);
+  const [loggedIn, setLoggedIn] = useState(false);
 
   useEffect(() => {
-    if (!getToken()) {
-      router.replace('/login');
-      return;
-    }
-    // 약관/방침은 본문만 보면 됨 — 세션 확인 실패해도 401만 로그아웃
-    void api('/api/auth/me')
-      .then(() => setReady(true))
-      .catch((err) => {
-        if (err instanceof ApiError && err.status === 401) {
-          setToken(null);
-          router.replace('/login');
-          return;
-        }
-        setReady(true);
-      });
-  }, [router]);
+    setLoggedIn(Boolean(getToken()));
+  }, []);
 
-  if (!ready) return <LoadingBlock />;
+  const resolvedBack = loggedIn ? backHref : '/register';
 
   return (
     <main className="shell stack-lg">
       <div className="topbar">
-        <BackButton href={backHref} />
+        <BackButton href={resolvedBack} />
         <BrandMark />
         <span style={{ width: 42 }} />
       </div>
 
       <TermsBody markdown={markdown} />
 
-      <BottomNav />
+      {loggedIn ? <BottomNav /> : null}
     </main>
   );
 }

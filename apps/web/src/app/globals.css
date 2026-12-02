@@ -367,6 +367,72 @@ input {
   font-size: 0.88rem;
 }
 
+.biz-info {
+  padding: 1rem 1.15rem 1.15rem;
+}
+
+.biz-info__label {
+  margin: 0;
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  color: var(--muted);
+}
+
+.biz-info__list {
+  margin: 0.65rem 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 0.35rem;
+  font-size: 0.82rem;
+  line-height: 1.45;
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.biz-info__list a {
+  color: var(--accent);
+  text-decoration: none;
+  font-weight: 700;
+}
+
+.biz-info__copy {
+  margin: 0.85rem 0 0;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.legal-links {
+  margin: 0;
+  text-align: center;
+  font-size: 0.82rem;
+  color: var(--muted);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+.legal-links a {
+  color: var(--ink);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.legal-consent {
+  margin: 0;
+  font-size: 0.84rem;
+  line-height: 1.45;
+}
+
+.legal-consent a {
+  color: var(--accent);
+  font-weight: 700;
+  text-decoration: none;
+}
+
 .my-security {
   gap: 12px;
 }

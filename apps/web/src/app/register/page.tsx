@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { FormEvent, Suspense, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { LegalLinks } from '@/components/LegalLinks';
 import { BackButton, BrandMark } from '@/components/ui';
 import { api, setToken } from '@/lib/api';
 import { goToNextStep } from '@/lib/progress';
@@ -163,6 +164,10 @@ function RegisterForm() {
           onToggleShow={() => setShowPasswordConfirm((v) => !v)}
         />
         {error ? <p className="error">{error}</p> : null}
+        <p className="legal-consent muted">
+          가입하면 <Link href="/my/terms">이용약관</Link>과{' '}
+          <Link href="/my/privacy">개인정보 처리방침</Link>에 동의하게 됩니다.
+        </p>
         <button className="btn btn-primary" type="submit" disabled={loading}>
           {loading ? '가입 중…' : '가입하고 계속하기'}
         </button>
@@ -171,6 +176,8 @@ function RegisterForm() {
       <Link className="btn btn-ghost" href={`/login${next !== '/home' ? `?next=${encodeURIComponent(next)}` : ''}`}>
         이미 계정이 있나요? 로그인
       </Link>
+
+      <LegalLinks />
     </main>
   );
 }
