@@ -164,12 +164,40 @@
 }
 
 .editorial {
+  display: block;
   width: 100%;
   aspect-ratio: 16 / 10;
   object-fit: cover;
   object-position: center;
   border: 1px solid var(--line);
   background: var(--bg-panel);
+}
+
+.loop-video.editorial {
+  position: relative;
+  overflow: hidden;
+  object-fit: unset;
+}
+
+.loop-video__poster,
+.loop-video__media {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  display: block;
+  border: 0;
+  pointer-events: none;
+}
+
+.loop-video__poster {
+  z-index: 0;
+}
+
+.loop-video__media {
+  z-index: 1;
 }
 
 .empathy-list {
@@ -217,11 +245,11 @@
   background: #e6ebf3;
 }
 
-/* Hero — B 이미지 + C 타이포 */
+/* Hero — shorter crop so the shield/horizon fill the first view */
 .hero {
   position: relative;
-  min-height: 100vh;
-  min-height: 100dvh;
+  min-height: clamp(24rem, 58vh, 34rem);
+  max-height: 68vh;
   display: flex;
   flex-direction: column;
 }
@@ -230,31 +258,51 @@
   position: absolute;
   inset: 0;
   z-index: 0;
+  overflow: hidden;
+  background: #121826;
 }
 
-.hero__media img {
+.hero__media .hero__video,
+.hero__media img,
+.hero__media video {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: center 40%;
+  object-position: center 46%;
 }
 
+.hero__media .loop-video.hero__video {
+  position: absolute;
+  inset: 0;
+  border: none;
+  aspect-ratio: auto;
+  background: transparent;
+  object-fit: unset;
+}
+
+/* Sit above <video> compositor layers so the dimming is actually visible. */
 .hero__veil {
   position: absolute;
   inset: 0;
-  background: linear-gradient(
-    180deg,
-    rgba(18, 24, 38, 0.25) 0%,
-    rgba(18, 24, 38, 0.55) 45%,
-    rgba(18, 24, 38, 0.88) 100%
-  );
+  z-index: 1;
+  pointer-events: none;
+  background:
+    linear-gradient(
+      180deg,
+      rgba(10, 14, 24, 0.55) 0%,
+      rgba(10, 14, 24, 0.45) 35%,
+      rgba(10, 14, 24, 0.72) 68%,
+      rgba(10, 14, 24, 0.88) 100%
+    ),
+    rgba(10, 14, 24, 0.28);
+  transform: translateZ(0);
 }
 
 .hero__content {
   position: relative;
-  z-index: 1;
+  z-index: 2;
   margin-top: auto;
-  padding: 0 var(--space-gutter) clamp(2.75rem, 7vw, 4.75rem);
+  padding: 0 var(--space-gutter) clamp(1.5rem, 3.5vw, 2.35rem);
   max-width: var(--max-width);
   width: 100%;
   margin-left: auto;
@@ -1029,4 +1077,97 @@
 
 .inquiry__done a {
   color: #2f6bff;
+}
+
+.desktop-notice {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: grid;
+  place-items: center;
+  padding: var(--space-gutter);
+}
+
+.desktop-notice__backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(18, 24, 38, 0.48);
+  backdrop-filter: blur(4px);
+}
+
+.desktop-notice__panel {
+  position: relative;
+  z-index: 1;
+  width: min(100%, 26rem);
+  padding: 1.75rem 1.6rem 1.5rem;
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  background: #fff;
+  box-shadow: 0 18px 48px rgba(18, 24, 38, 0.18);
+}
+
+.desktop-notice__eyebrow {
+  margin: 0;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: var(--accent);
+}
+
+.desktop-notice__title {
+  margin: 0.65rem 0 0;
+  font-size: 1.2rem;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.35;
+}
+
+.desktop-notice__body {
+  margin: 0.75rem 0 0;
+  color: var(--muted);
+  line-height: 1.55;
+  font-size: 0.95rem;
+}
+
+.desktop-notice__qr {
+  margin-top: 1.2rem;
+  display: grid;
+  justify-items: center;
+  gap: 0.55rem;
+}
+
+.desktop-notice__qr img {
+  width: 10.5rem;
+  height: 10.5rem;
+  border: 1px solid var(--line);
+  border-radius: 0.65rem;
+  background: #fff;
+  padding: 0.45rem;
+}
+
+.desktop-notice__qr-skel {
+  width: 10.5rem;
+  height: 10.5rem;
+  border-radius: 0.65rem;
+  background: #eef1f6;
+}
+
+.desktop-notice__qr-caption {
+  margin: 0;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.desktop-notice__cta {
+  margin-top: 1.35rem;
+  width: 100%;
+  text-align: center;
+  pointer-events: auto;
+}
+
+@media (max-width: 899px) {
+  .desktop-notice {
+    display: none;
+  }
 }
