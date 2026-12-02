@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { BusinessInfo } from '@/components/BusinessInfo';
 import { UserAvatar } from '@/components/ui';
 import { BottomNav } from '@/components/BottomNav';
 import { LoadingBlock } from '@/components/StateBlock';
@@ -310,6 +311,8 @@ export default function MyPage() {
           <span className="muted">탈퇴</span>
         </Link>
       </section>
+
+      <BusinessInfo className="card" />
 
       <BottomNav />
     </main>

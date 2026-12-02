@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { FormEvent, Suspense, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { LegalLinks } from '@/components/LegalLinks';
 import { BackButton, BrandMark } from '@/components/ui';
 import { api, setToken } from '@/lib/api';
 import { goToNextStep } from '@/lib/progress';
@@ -112,6 +113,8 @@ function LoginForm() {
       >
         회원가입
       </Link>
+
+      <LegalLinks />
     </main>
   );
 }
