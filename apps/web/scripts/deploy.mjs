@@ -29,6 +29,9 @@ function loadProductionEnv(path) {
 
 loadProductionEnv(prodEnvPath)
 
+// Next production build requires NODE_ENV=production (shell may leak "development").
+process.env.NODE_ENV = 'production'
+
 const apiBase = process.env.NEXT_PUBLIC_API_BASE_URL
 if (!apiBase) {
   console.error('Missing NEXT_PUBLIC_API_BASE_URL (set in .env.production)')
